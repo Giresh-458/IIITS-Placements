@@ -4,7 +4,7 @@ import threading
 from http.server import HTTPServer, SimpleHTTPRequestHandler
 import os
 
-os.environ["DATABASE_URL"] = "sqlite+aiosqlite:///file:memdb1?mode=memory&cache=shared"
+os.environ["DATABASE_URL"] = "sqlite+aiosqlite:///file:memdb1?mode=memory&cache=shared&uri=true"
 
 class FixtureHandler(SimpleHTTPRequestHandler):
     def __init__(self, *args, **kwargs):

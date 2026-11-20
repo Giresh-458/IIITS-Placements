@@ -49,3 +49,27 @@ def test_extract_event_candidate_false_positive():
     text = "Recruitment procedure for companies."
     cand = extract_event_candidate(html, text, "http://example.com/event", {"institution": "Test"})
     assert cand is None
+
+
+def test_login_wall_detection():
+    from bs4 import BeautifulSoup
+    from src.crawler.engine import CrawlerEngine
+
+    engine = CrawlerEngine([], max_pages=1, max_depth=0)
+    login_html = (
+        "<html><body><form>Log In to Department of Training & Placement"
+        "<input type='text' name='user'><input type='password' name='pass'>"
+        "Sign in with Microsoft</form></body></html>"
+    )
+    soup = BeautifulSoup(login_html, "html.parser")
+    text = soup.get_text(" ", strip=True)
+    assert engine._is_login_wall(soup, text)
+
+    article_html = (
+        "<html><body><h1>Campus Drive</h1><p>Recruitment details for students.</p>"
+        "</body></html>"
+    )
+    article_soup = BeautifulSoup(article_html, "html.parser")
+    assert not engine._is_login_wall(
+        article_soup, article_soup.get_text(" ", strip=True)
+    )

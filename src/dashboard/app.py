@@ -3,57 +3,73 @@ import requests
 import pandas as pd
 from datetime import datetime
 import json
+import os
 
 st.set_page_config(page_title="Placement Intelligence Dashboard", layout="wide")
 
 # API Base
-API_URL = "http://localhost:8000"
+API_URL = os.environ.get("API_BASE_URL", "http://localhost:8000").rstrip("/")
 
 @st.cache_data(ttl=60)
 def fetch_stats():
     try:
-        return requests.get(f"{API_URL}/leads/stats/summary").json()
-    except:
+        return requests.get(f"{API_URL}/leads/stats/summary", timeout=10).json()
+    except (requests.RequestException, ValueError):
         return {}
 
 @st.cache_data(ttl=60)
 def fetch_leads():
+    items = []
+    page = 1
     try:
-        return requests.get(f"{API_URL}/leads?page_size=500").json().get("items", [])
-    except:
+        while True:
+            response = requests.get(
+                f"{API_URL}/leads",
+                params={"page": page, "page_size": 100},
+                timeout=10,
+            )
+            response.raise_for_status()
+            data = response.json()
+            batch = data.get("items", [])
+            items.extend(batch)
+            if not batch or len(items) >= data.get("total", 0):
+                break
+            page += 1
+        return items
+    except (requests.RequestException, ValueError):
         return []
 
 @st.cache_data(ttl=60)
 def fetch_contacts():
     try:
-        return requests.get(f"{API_URL}/leads/contacts/list").json()
-    except:
+        return requests.get(f"{API_URL}/leads/contacts/list", timeout=10).json()
+    except (requests.RequestException, ValueError):
         return []
 
 @st.cache_data(ttl=60)
 def fetch_health():
     try:
-        return requests.get(f"{API_URL}/metrics/sources/health").json()
-    except:
+        return requests.get(f"{API_URL}/metrics/sources/health", timeout=10).json()
+    except (requests.RequestException, ValueError):
         return []
 
 @st.cache_data(ttl=60)
 def fetch_runs():
     try:
-        return requests.get(f"{API_URL}/metrics/runs").json()
-    except:
+        return requests.get(f"{API_URL}/metrics/runs", timeout=10).json()
+    except (requests.RequestException, ValueError):
         return []
 
 @st.cache_data(ttl=60)
 def fetch_alerts():
     try:
-        res = requests.get(f"{API_URL}/alerts")
+        res = requests.get(f"{API_URL}/alerts", timeout=10)
         if res.status_code == 200:
             data = res.json()
             if isinstance(data, dict) and "items" in data:
                 return data["items"]
             return data
-    except:
+    except (requests.RequestException, ValueError):
         pass
     return []
 
@@ -70,14 +86,21 @@ def render_overview(leads, stats, contacts, health):
     with col2:
         st.metric("Hot Outreach Leads", len(hot_leads))
     with col3:
-        st.metric("Qualified Events", stats.get("total_leads", 0))
+        st.metric("Total Leads", stats.get("total_leads", 0))
     with col4:
         st.metric("Companies", len(set(l.get("company_name") for l in leads if l.get("company_name"))))
         
     st.markdown("---")
     col5, col6, col7, col8 = st.columns(4)
     verified_phones = len([c for c in contacts if c.get("status") == "VERIFIED"])
-    no_phones = len([c for c in contacts if c.get("status") in ["NO_VERIFIED_PUBLIC_RECRUITMENT_PHONE", "UNKNOWN"]])
+    no_phones = len(
+        [
+            lead
+            for lead in leads
+            if lead.get("contact_status")
+            in ["NO_VERIFIED_PUBLIC_RECRUITMENT_PHONE", "CONTACT_DISCOVERY_INCOMPLETE"]
+        ]
+    )
     healthy_sources = len([s for s in health if s.get("health") == "HEALTHY"])
     failed_sources = len([s for s in health if s.get("health") in ["FAILED", "DEGRADED", "BLOCKED_OR_FORBIDDEN"]])
     
@@ -142,7 +165,7 @@ def render_active_opportunities(leads):
             if isinstance(lineage, str):
                 try:
                     st.json(json.loads(lineage))
-                except:
+                except (TypeError, json.JSONDecodeError):
                     st.text(lineage)
             else:
                 st.json(lineage)
@@ -178,12 +201,12 @@ def render_source_health(health):
     df = pd.DataFrame(health)
     
     st.subheader("Failed / Degraded Sources")
-    failed_df = df[df['health'] != 'HEALTHY']
+    failed_df = df[df['health'].isin(["FAILED", "DEGRADED", "BLOCKED_OR_FORBIDDEN"])]
     if not failed_df.empty:
         st.error(f"Found {len(failed_df)} failing or degraded sources.")
         st.dataframe(failed_df[['institution', 'health', 'stop_reason', 'last_failure']])
     else:
-        st.success("All sources are healthy!")
+        st.success("No failing or degraded sources.")
         
     st.subheader("All Sources")
     st.dataframe(df[['institution', 'source_category', 'health', 'events_found', 'pages_visited']], use_container_width=True)

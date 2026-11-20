@@ -257,8 +257,8 @@ class Batch9Ingestion:
                 try:
                     with open("artifacts/batch_10_snapshot_diff.json", "w") as f:
                         json.dump(diff_data, f, indent=2)
-                except Exception:
-                    pass
+                except OSError as exc:
+                    logging.warning("Could not write snapshot diff artifact: %s", exc)
                 
                 return {
                     "status": "SUCCESS",

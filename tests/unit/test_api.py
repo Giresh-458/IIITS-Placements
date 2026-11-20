@@ -1,6 +1,7 @@
 import pytest
 import json
 from httpx import AsyncClient, ASGITransport
+from sqlalchemy import select
 from src.app.main import app, db_manager
 
 @pytest.fixture
@@ -57,6 +58,114 @@ async def test_lead_list_pagination(temp_db):
         data = response.json()
         assert data["total"] == 1
         assert data["items"][0]["company_name"] == "Company 3"
+
+@pytest.mark.asyncio
+async def test_lead_branch_filter_and_status_audit(temp_db):
+    from src.storage.models.outreach import AuditLog, OutreachLead
+
+    async with db_manager.session_maker() as session:
+        session.add(
+            OutreachLead(
+                canonical_event_id="branch_event",
+                company_name="Branch Company",
+                branches=json.dumps(["CSE", "IT"]),
+                outreach_priority="P2",
+                outreach_readiness="READY",
+                contact_status="NO_VERIFIED_PHONE",
+                verified_contact_ids=json.dumps([]),
+                source_lineage=json.dumps({}),
+                snapshot_id="snap1",
+            )
+        )
+        await session.commit()
+
+    transport = ASGITransport(app=app)
+    async with AsyncClient(transport=transport, base_url="http://test") as client:
+        response = await client.get("/leads?branch=CSE")
+        assert response.status_code == 200
+        assert response.json()["total"] == 1
+
+        response = await client.get("/leads?branch=ECE")
+        assert response.status_code == 200
+        assert response.json()["total"] == 0
+
+        response = await client.patch("/leads/branch_event/status?status=CONTACTED")
+        assert response.status_code == 200
+        assert response.json()["outreach_status"] == "CONTACTED"
+
+    async with db_manager.session_maker() as session:
+        result = await session.execute(
+            select(AuditLog).where(AuditLog.entity_id == "branch_event")
+        )
+        audit = result.scalar_one()
+        assert json.loads(audit.previous_state)["outreach_status"] == "NEW"
+        assert json.loads(audit.new_state)["outreach_status"] == "CONTACTED"
+
+
+@pytest.mark.asyncio
+async def test_source_health_uses_extraction_counts(monkeypatch, tmp_path):
+    monkeypatch.chdir(tmp_path)
+    artifacts = tmp_path / "artifacts"
+    artifacts.mkdir()
+    (artifacts / "crawl_seed_registry.json").write_text(
+        json.dumps(
+            [
+                {
+                    "institution": "Source A",
+                    "seed_url": "https://a.example/notices",
+                    "source_category": "P0_DIRECT_EVENT_FEED",
+                },
+                {
+                    "institution": "Source B",
+                    "seed_url": "https://b.example/notices",
+                    "source_category": "P0_DIRECT_EVENT_FEED",
+                },
+                {
+                    "institution": "Source C",
+                    "seed_url": "https://c.example/notices",
+                    "source_category": "P1_REFERENCE_ONLY",
+                },
+            ]
+        ),
+        encoding="utf-8",
+    )
+    run = {
+        "run_id": "run_1",
+        "completed_at": "2026-11-20T00:00:00",
+        "telemetry": {
+            "crawl_telemetry": {
+                "source_stats": {
+                    "Source A": {
+                        "pages_visited": 2,
+                        "pages_succeeded": 2,
+                        "stop_reason": None,
+                    },
+                    "Source B": {
+                        "pages_visited": 1,
+                        "pages_succeeded": 0,
+                        "stop_reason": "AUTHENTICATION_REQUIRED",
+                    },
+                }
+            }
+        },
+        "extraction_telemetry": {"candidates_by_source": {"Source A": 3}},
+    }
+    (artifacts / "run_history.jsonl").write_text(
+        "not valid json\n" + json.dumps(run) + "\n", encoding="utf-8"
+    )
+
+    transport = ASGITransport(app=app)
+    async with AsyncClient(transport=transport, base_url="http://test") as client:
+        response = await client.get("/metrics/sources/health")
+
+    assert response.status_code == 200
+    by_name = {item["institution"]: item for item in response.json()}
+    assert by_name["Source A"]["events_found"] == 3
+    assert by_name["Source A"]["health"] == "HEALTHY"
+    assert by_name["Source B"]["events_found"] == 0
+    assert by_name["Source B"]["health"] == "DEGRADED"
+    assert by_name["Source C"]["health"] == "NOT_CRAWLED"
+
 
 @pytest.mark.asyncio
 async def test_stats_and_exports(temp_db):

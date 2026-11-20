@@ -59,6 +59,17 @@ def test_branch_normalization():
     b = normalize_branch(["All branches"])
     assert "ALL_BRANCHES" in b
 
+
+def test_branch_normalization_rejects_substring_false_positives():
+    assert normalize_branch(["Physics"]) == []
+    assert normalize_branch(["Digital Marketing"]) == []
+    assert normalize_branch(["Economics"]) == []
+
+
+def test_ai_data_science_is_not_double_counted_as_generic_ai():
+    assert normalize_branch(["Artificial Intelligence and Data Science"]) == ["AI_DS"]
+    assert normalize_branch(["AI_DS"]) == ["AI_DS"]
+
 def test_compensation_normalization():
     amt, curr, unit, period, w = normalize_compensation("10 LPA", "CTC: 10 LPA")
     assert amt == 10.0

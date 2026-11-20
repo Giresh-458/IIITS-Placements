@@ -62,6 +62,38 @@ async def test_extraction_counts_non_event_pages_without_inventing_candidates():
 
 
 @pytest.mark.asyncio
+async def test_extraction_counts_anchor_feed_page_as_having_candidates():
+    html = """
+    <html><body><div id="accordion">
+      <a data-toggle="collapse" href="#n1">
+        19, Nov 2026: T&amp;P-096: CAMPUS RECRUITMENT – ALPHA CORP - Registrations -Reg.
+      </a>
+      <div id="n1">CAMPUS RECRUITMENT – ALPHA CORP. Eligible Branches: CSE.</div>
+      <a data-toggle="collapse" href="#n2">
+        19, Nov 2026: T&amp;P-095: CAMPUS RECRUITMENT – BETA CORP - Registrations -Reg.
+      </a>
+      <div id="n2">CAMPUS RECRUITMENT – BETA CORP. Eligible Branches: ECE.</div>
+    </div></body></html>
+    """
+    page = {
+        "url": "https://example.edu/feed",
+        "seed_url": "https://example.edu/feed",
+        "institution": "Feed College",
+        "html": html,
+        "text": "Campus Recruitment Drive Alpha Corp Beta Corp",
+        "depth": 0,
+        "http_status": 200,
+    }
+    state = create_initial_state()
+    state["crawled_pages"] = [page]
+
+    await PipelineOrchestrator()._do_extraction(state)
+
+    assert state["extraction_telemetry"]["candidates_found"] == 2
+    assert state["extraction_telemetry"]["pages_without_candidates"] == 0
+
+
+@pytest.mark.asyncio
 async def test_extraction_fails_closed_when_no_crawled_pages_are_available():
     state = create_initial_state()
 

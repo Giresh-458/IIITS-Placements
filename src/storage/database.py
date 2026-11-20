@@ -3,6 +3,7 @@ from sqlalchemy import text
 from src.config.settings import settings
 from src.storage.models.outreach import Base
 import logging
+import re
 
 class DatabaseManager:
     """
@@ -18,7 +19,8 @@ class DatabaseManager:
         self.session_maker = None
 
     async def connect(self):
-        logging.info(f"Connecting to DB: {self.db_url}")
+        safe_url = re.sub(r"://[^@/]+@", "://***:***@", self.db_url)
+        logging.info(f"Connecting to DB: {safe_url}")
         # Need to fix sqlite url if testing
         connect_args = {}
         if "sqlite" in self.db_url:

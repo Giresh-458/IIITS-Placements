@@ -30,11 +30,8 @@ def normalize_eligibility(cgpa_raw: str) -> Tuple[Optional[float], list]:
     warnings = []
     if not cgpa_raw:
         return None, warnings
-    try:
-        # Simple extraction for now
-        match = re.search(r'(\d\.\d)', cgpa_raw)
-        if match:
-            return float(match.group(1)), warnings
-    except:
-        pass
+
+    match = re.search(r'(\d\.\d)', cgpa_raw)
+    if match:
+        return float(match.group(1)), warnings
     return None, warnings

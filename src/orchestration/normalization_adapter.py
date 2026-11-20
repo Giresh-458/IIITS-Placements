@@ -200,7 +200,7 @@ def normalize_candidates(candidates: List[HiringEventCandidate]) -> List[Normali
                 dt_curr = datetime.fromisoformat(mock_curr)
                 if (dt_curr - dt_ev).days <= 30:
                     event_dict["is_recent"] = True
-            except:
+            except (TypeError, ValueError):
                 pass
                 
         event_dict["_discovered_at"] = row.discovered_at

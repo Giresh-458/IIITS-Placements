@@ -40,7 +40,7 @@ async def test_consolidation_failure_cannot_reuse_previous_artifacts(monkeypatch
         (artifacts / name).write_text("stale", encoding="utf-8")
 
     def fake_run(args, **kwargs):
-        assert args[-1] == "run_batch_8.py"
+        assert str(args[-1]).endswith("run_batch_8.py")
         assert all(not (artifacts / name).exists() for name in output_names)
         return subprocess.CompletedProcess(args, 1, "", "simulated Batch 8 failure")
 

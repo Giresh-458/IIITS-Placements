@@ -25,7 +25,7 @@ async def test_contact_stage_stops_on_batch7_failure_and_removes_stale_output(
     contacts_path.write_text('[{"company_name": "stale"}]', encoding="utf-8")
 
     def fake_run(args, **kwargs):
-        assert args[-1] == "run_batch_7.py"
+        assert str(args[-1]).endswith("run_batch_7.py")
         assert not contacts_path.exists(), "Previous-run output must be removed first"
         return subprocess.CompletedProcess(args, 1, "", "SyntaxError: simulated failure")
 

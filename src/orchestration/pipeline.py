@@ -178,7 +178,10 @@ class PipelineOrchestrator:
         for candidate in candidates:
             by_source[candidate.institution] = by_source.get(candidate.institution, 0) + 1
             if candidate.event_url:
+                # Inline feed candidates point at an anchor within the page.
+                # Count the page itself as having produced candidates.
                 candidate_urls.add(candidate.event_url)
+                candidate_urls.add(candidate.event_url.split("#", 1)[0])
 
         state["extraction_telemetry"] = {
             "pages_examined": len(pages),
@@ -404,7 +407,7 @@ class PipelineOrchestrator:
             ) from exc
 
         res = subprocess.run(
-            [sys.executable, "run_batch_7.py"],
+            [sys.executable, str(Path(__file__).resolve().parents[2] / "run_batch_7.py")],
             capture_output=True,
             text=True,
             check=False,
@@ -452,7 +455,7 @@ class PipelineOrchestrator:
                 ) from exc
 
         res = subprocess.run(
-            [sys.executable, "run_batch_8.py"],
+            [sys.executable, str(Path(__file__).resolve().parents[2] / "run_batch_8.py")],
             capture_output=True,
             text=True,
             check=False,
@@ -591,6 +594,7 @@ class PipelineOrchestrator:
                 "terminal_status": state.get("terminal_status", "UNKNOWN"),
                 "stop_reason": state.get("stop_reason"),
                 "telemetry": state.get("telemetry", {}),
+                "extraction_telemetry": state.get("extraction_telemetry", {}),
                 "errors": state.get("errors", [])
             }
             with open('artifacts/run_history.jsonl', 'a', encoding='utf-8') as f:

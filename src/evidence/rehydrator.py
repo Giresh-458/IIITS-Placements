@@ -36,7 +36,7 @@ def parse_html_to_payload(url: str, html: str, method: str):
     for script in soup.find_all('script', type='application/ld+json'):
         try:
             payload["json_ld"].append(json.loads(script.string))
-        except:
+        except (TypeError, json.JSONDecodeError):
             pass
             
     return payload

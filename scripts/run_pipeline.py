@@ -151,6 +151,7 @@ def _acceptance_checks(state: dict, snapshot_lead_count: int, require_yield: boo
     add(
         "NORMALIZATION",
         normalized <= candidates
+        and (candidates == 0 or normalized > 0)
         and not any("Malformed event quarantined" in str(error) for error in state.get("errors") or []),
         f"{normalized} normalized event(s) from {candidates} candidate(s); "
         f"{candidates - normalized} duplicate(s) collapsed",

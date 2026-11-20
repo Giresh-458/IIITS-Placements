@@ -10,7 +10,7 @@ async def setup_db():
     from src.storage.database import Base
     
     import uuid
-    db_manager.db_url = f"sqlite+aiosqlite:///file:memdb_export_{uuid.uuid4().hex}?mode=memory&cache=shared"
+    db_manager.db_url = f"sqlite+aiosqlite:///file:memdb_export_{uuid.uuid4().hex}?mode=memory&cache=shared&uri=true"
     await db_manager.connect()
 
     async with db_manager.engine.begin() as conn:

@@ -165,6 +165,15 @@ class CrawlerEngine:
 
         return selected
 
+    def _is_login_wall(self, soup, text: str) -> bool:
+        """Detect a short page that is only an authentication form."""
+        if len(text) > 1500:
+            return False
+        lowered = text.lower()
+        if not any(term in lowered for term in ("log in", "login", "sign in", "password")):
+            return False
+        return soup.find("input", {"type": "password"}) is not None
+
     def setup_router(self):
         @self.router.default_handler
         async def default_handler(context: BeautifulSoupCrawlingContext):
@@ -206,9 +215,19 @@ class CrawlerEngine:
                 stats['stop_reason'] = "AUTHENTICATION_REQUIRED"
                 return
 
-            self._record_page_success(context.request, inst)
             html = str(context.soup)
             text = context.soup.get_text(separator="\n", strip=True)
+
+            # A login form served at a non-login URL is still an auth wall.
+            if self._is_login_wall(context.soup, text):
+                self.telemetry.authentication_blocks += 1
+                self.telemetry.pages_failed += 1
+                self.telemetry.requests_failed += 1
+                stats['pages_failed'] += 1
+                stats['stop_reason'] = "AUTHENTICATION_REQUIRED"
+                return
+
+            self._record_page_success(context.request, inst)
 
             # If browser escalation fails, keep extracting from the static HTTP
             # response rather than silently discarding potentially useful evidence.

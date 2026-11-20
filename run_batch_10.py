@@ -40,6 +40,10 @@ async def run_batch_10(leads_path="artifacts/outreach_leads.json", contacts_path
         }
         with open("artifacts/batch_10_final_validation.md", "w", encoding="utf-8") as f:
             f.write(f"# BATCH 10 Final Validation\n\nExecution Date: {datetime.utcnow().isoformat()}Z\n\n## A. Summary\n- Stop Reason: DATABASE_UNAVAILABLE\n\nBATCH 10 = HOLD/FAIL\n")
+        try:
+            await db_manager.disconnect()
+        except Exception:
+            pass
         return
 
     telemetry = {

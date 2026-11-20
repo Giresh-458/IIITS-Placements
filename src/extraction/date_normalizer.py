@@ -7,7 +7,7 @@ def parse_date_with_context(date_str: str, html_context: str = "", current_date:
         return None, "UNKNOWN"
         
     if not current_date:
-        current_date = datetime(2026, 10, 4)
+        current_date = datetime.now()
         
     has_explicit_year = bool(re.search(r'\b(202[0-9])\b', date_str))
     
@@ -39,7 +39,7 @@ def parse_date_with_context(date_str: str, html_context: str = "", current_date:
             confidence = "LOW"
             
         return dt.replace(year=final_year), confidence
-    except:
+    except (TypeError, ValueError, OverflowError):
         return None, "UNKNOWN"
 
 def extract_dates(text: str, html_context: str, current_date: Optional[datetime] = None) -> Tuple[Optional[datetime], str, str, Optional[datetime], str, str]:

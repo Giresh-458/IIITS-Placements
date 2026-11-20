@@ -39,6 +39,8 @@ async def list_leads(
         stmt = stmt.where(OutreachLead.contact_status == contact_status)
     if outreach_status:
         stmt = stmt.where(OutreachLead.outreach_status == outreach_status)
+    if branch:
+        stmt = stmt.where(OutreachLead.branches.ilike(f'%"{branch}"%'))
         
     # Total count
     count_stmt = select(func.count()).select_from(stmt.subquery())
@@ -58,7 +60,7 @@ async def list_leads(
 
 @router.get("/companies/list")
 async def list_companies(session: AsyncSession = Depends(get_session)):
-    query = text("SELECT DISTINCT company_name FROM outreach_leads")
+    query = text("SELECT DISTINCT company_name FROM outreach_leads WHERE company_name IS NOT NULL")
     res = await session.execute(query)
     return [r[0] for r in res]
 
@@ -110,8 +112,8 @@ async def update_outreach_status(
         entity_type="LEAD",
         entity_id=lead_id,
         action="OUTREACH_STATUS_CHANGED",
-        previous_state={"outreach_status": old_status},
-        new_state={"outreach_status": new_status.value},
+        previous_state=json.dumps({"outreach_status": old_status}),
+        new_state=json.dumps({"outreach_status": new_status.value}),
         reason="API Update"
     )
     session.add(audit)
@@ -160,14 +162,18 @@ async def export_csv(export_type: str, session: AsyncSession = Depends(get_sessi
         try:
             with open("artifacts/run_history.jsonl", "r", encoding="utf-8") as f:
                 for line in f:
-                    if line.strip():
+                    if not line.strip():
+                        continue
+                    try:
                         run = json.loads(line)
-                        writer.writerow([
-                            run.get("run_id"), run.get("started_at"), run.get("completed_at"), 
-                            run.get("terminal_status"), run.get("telemetry", {}).get("total_duration_seconds"),
-                            run.get("telemetry", {}).get("qualified_events")
-                        ])
-        except:
+                    except json.JSONDecodeError:
+                        continue
+                    writer.writerow([
+                        run.get("run_id"), run.get("started_at"), run.get("completed_at"),
+                        run.get("terminal_status"), run.get("telemetry", {}).get("total_duration_seconds"),
+                        run.get("telemetry", {}).get("qualified_events")
+                    ])
+        except FileNotFoundError:
             pass
     else:
         raise HTTPException(status_code=400, detail="Invalid export type")
@@ -178,6 +184,7 @@ async def export_csv(export_type: str, session: AsyncSession = Depends(get_sessi
 async def get_stats(session: AsyncSession = Depends(get_session)):
     # Total leads
     total = await session.scalar(select(func.count()).select_from(OutreachLead).where(OutreachLead.currently_present == True))
+    total = total or 0
     
     # Priority breakdown
     p_result = await session.execute(

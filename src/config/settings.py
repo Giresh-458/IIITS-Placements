@@ -26,6 +26,7 @@ class Settings(BaseSettings):
     eligibility: EligibilityConfig = EligibilityConfig()
     
     enable_scheduled_crawls: bool = False
+    scheduler_interval_seconds: int = 5
 
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore", env_nested_delimiter="__")
 

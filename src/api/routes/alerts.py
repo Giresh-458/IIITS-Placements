@@ -20,11 +20,12 @@ async def get_alerts(
     offset: int = Query(0, ge=0),
     session: AsyncSession = Depends(get_session)
 ):
-    stmt = select(SystemAlert).order_by(desc(SystemAlert.detected_at)).limit(limit).offset(offset)
+    stmt = select(SystemAlert)
     if status:
         stmt = stmt.where(SystemAlert.status == status)
     if priority:
         stmt = stmt.where(SystemAlert.priority == priority)
+    stmt = stmt.order_by(desc(SystemAlert.detected_at)).limit(limit).offset(offset)
         
     result = await session.execute(stmt)
     alerts = result.scalars().all()

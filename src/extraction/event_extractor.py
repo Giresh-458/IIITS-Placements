@@ -769,7 +769,7 @@ def extract_event_candidate(html: str, text: str, url: str, metadata: dict = Non
 
 def extract_candidates_from_pages(pages):
     """Extract hiring-event candidates from raw page captures produced by Crawling."""
-    from datetime import datetime
+    from datetime import datetime, timedelta
     from src.extraction.date_normalizer import extract_dates, is_event_recent
 
     candidates = []
@@ -829,8 +829,9 @@ def extract_candidates_from_pages(pages):
         candidate.registration_deadline_raw = reg_raw
 
         if event_date:
+            now = datetime.now()
             candidate.is_recent = is_event_recent(
-                event_date, datetime(2026, 9, 20), datetime(2026, 10, 4)
+                event_date, now - timedelta(days=15), now
             )
             if candidate.is_recent:
                 candidate.event_status = "COMPLETED_15D"

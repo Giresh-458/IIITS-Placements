@@ -9,7 +9,7 @@ import os
 @pytest.fixture
 async def setup_db():
     import uuid
-    db_url = f"sqlite+aiosqlite:///file:memdb_{uuid.uuid4().hex}?mode=memory&cache=shared"
+    db_url = f"sqlite+aiosqlite:///file:memdb_{uuid.uuid4().hex}?mode=memory&cache=shared&uri=true"
     db = DatabaseManager(db_url=db_url)
     await db.connect()
     async with db.engine.begin() as conn:

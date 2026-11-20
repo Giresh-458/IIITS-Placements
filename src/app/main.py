@@ -1,8 +1,8 @@
 from fastapi import FastAPI
 from contextlib import asynccontextmanager
 from src.storage.database import DatabaseManager
+from src.config.settings import settings
 
-import os
 import logging
 logging.basicConfig(level=logging.INFO)
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
@@ -25,8 +25,8 @@ async def scheduled_ingestion():
 async def lifespan(app: FastAPI):
     await db_manager.connect()
     
-    if os.environ.get("ENABLE_SCHEDULED_CRAWLS", "false").lower() == "true":
-        interval_seconds = int(os.environ.get("SCHEDULER_INTERVAL_SECONDS", 3600))
+    if settings.enable_scheduled_crawls:
+        interval_seconds = settings.scheduler_interval_seconds
         scheduler.add_job(scheduled_ingestion, 'interval', seconds=interval_seconds)
         scheduler.start()
         print("APScheduler started", flush=True)

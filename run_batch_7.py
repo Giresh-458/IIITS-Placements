@@ -164,7 +164,7 @@ def main():
     md += f"**Execution Date**: {datetime.utcnow().isoformat()}Z\n"
     
     md += "## A. Test Results\n"
-    md += "See pytest output below.\n\n"
+    md += "This script performs live contact discovery only; deterministic extractor tests are run by the repository pytest suite.\n\n"
     
     md += "## B. Input Summary\n"
     md += f"- Batch 6 canonical events processed: {len(events)}\n"
@@ -249,14 +249,19 @@ def main():
     md += "\n"
     
     md += "## I. Terminal Events (No-Phone)\n"
-    md += "## K. Identity Required Events\n"
+    md += "| Canonical ID | Company | Status | Reason |\n"
+    md += "|---|---|---|---|\n"
+    for np in no_phone_events:
+        md += f"| `{np['canonical_id']}` | {np['company_name']} | {np['status']} | {np['reason']} |\n"
+    md += "\n"
+    md += "## J. Identity Required Events\n"
     md += "| Canonical ID | Company | Status | Reason |\n"
     md += "|---|---|---|---|\n"
     for np in identity_required_events:
         md += f"| `{np['canonical_id']}` | {np['company_name']} | {np['status']} | {np['reason']} |\n"
     md += "\n"
     
-    md += "## L. Final Wording\n"
+    md += "## K. Final Wording\n"
     md += "real public discovery attempts → real public pages fetched → raw candidates discovered/rejected as applicable → verified contacts or honest no-phone fallback.\n\n"
     
     md += "## L. Artifact Provenance\n"

@@ -30,7 +30,7 @@ def parse_date_to_iso(date_str: str, context: str) -> Optional[str]:
         try:
             dt = parser.parse(f"{day} {month_str} {year}")
             return dt.strftime("%Y-%m-%d")
-        except:
+        except (TypeError, ValueError, OverflowError):
             pass
 
     # Month day format without year, extract year from context (e.g. 05th october)
@@ -44,7 +44,7 @@ def parse_date_to_iso(date_str: str, context: str) -> Optional[str]:
             try:
                 dt = parser.parse(f"{day} {month_str} {year}")
                 return dt.strftime("%Y-%m-%d")
-            except:
+            except (TypeError, ValueError, OverflowError):
                 pass
                 
     return None
