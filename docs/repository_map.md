@@ -29,7 +29,7 @@ This document records the execution paths visible in the current source tree. It
 | 9 | Persistence | Calls `Batch9Ingestion` directly with outreach lead/contact artifacts. |
 | 10 | Change Detection | Currently a no-op method; change-detection behavior is called from persistence code. |
 
-`scripts/run_pipeline.py` is a configuration/database-health utility. Its `health` command checks database connectivity, and `validate-config` checks configured limits. It does not invoke `PipelineOrchestrator.run()`.
+`scripts/run_pipeline.py` provides `health` (database connectivity), `validate-config` (configured limits), and `run` (executes `PipelineOrchestrator.run()` and writes stage-level acceptance artifacts). The `run` command exits non-zero when any stage check fails; `--require-yield` additionally requires extracted candidates, consolidated leads, and persisted leads.
 
 ### Standalone script path
 
@@ -42,8 +42,8 @@ The root-level scripts form a separate artifact-driven path, with separate assum
 5. `run_batch_6.py` applies qualification and writes `classified_events.json`.
 6. `run_batch_7.py` performs contact discovery/verification.
 7. `run_batch_8.py` consolidates outreach artifacts.
-8. `run_batch_9.py` ingests and reconciles the current lead/contact snapshot. Its final validation report currently writes `BATCH 9 = HOLD` unconditionally, even though the code calculates an `is_pass` value; the report is therefore not yet a usable GO signal.
-9. `run_batch_10.py` also calls `Batch9Ingestion`; it is not currently an independent Change Detection implementation. Its report contains a static Docker-pass label, so that label must not be used as evidence of a Docker run.
+8. `run_batch_9.py` ingests and reconciles the current lead/contact snapshot. Its final validation report derives `BATCH 9 = PASS` or `HOLD` from the computed `is_pass` value.
+9. `run_batch_10.py` also calls `Batch9Ingestion`; it is not currently an independent Change Detection implementation. Its report records `DOCKER_VALIDATION = NOT_RUN` because Docker is not exercised by the script; PostgreSQL is exercised directly.
 
 `run_classification.py` is a legacy alternate classification script. Its expectations differ from the current return shape of `apply_business_filters()`; it is not the preferred Batch 6 reporting path while that contract mismatch remains.
 
@@ -54,7 +54,7 @@ The root-level scripts form a separate artifact-driven path, with separate assum
 - Recovery and standalone normalization both write `normalized_hiring_events.json`.
 - Extraction is a separate work unit after PR #10, but Evidence remains a no-op in the orchestrator.
 - Change detection is embedded in persistence code in one path, while the standalone Batch 10 runner duplicates persistence behavior.
-- Batch 9's final validation report currently hardcodes HOLD, while Batch 10's report hardcodes Docker validation as PASSED; neither line is reliable as acceptance evidence.
+- Batch 9's validation verdict is now derived from its computed pass condition, and Batch 10 no longer claims a Docker pass that was not performed. Neither report is a substitute for the orchestrated `run` acceptance report.
 - The diagram-level logical stage count and the 10 named orchestrator methods have not been mapped one-to-one in the current repository documentation.
 
 These discrepancies are intentionally recorded, not silently fixed here. Each will be addressed in the corresponding stage review so changes remain narrow and acceptance can be evidence-based.

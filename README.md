@@ -115,13 +115,20 @@ streamlit run src/dashboard/app.py
 
 ### Current execution paths (important)
 
-The repository currently has two execution surfaces that have **not yet been certified as equivalent**:
+There are two execution surfaces. They are not yet accepted as interchangeable:
 
 - The standalone scripts listed below exchange JSON artifacts under `artifacts/`.
-- `src/orchestration/pipeline.py` defines a separate `PipelineOrchestrator.run()` path.
-- `scripts/run_pipeline.py` currently provides only `health` and `validate-config` commands; it does not invoke `PipelineOrchestrator.run()`.
+- `src/orchestration/pipeline.py` defines the orchestrated path. It is runnable through `scripts/run_pipeline.py run`, which executes every stage and writes a stage-level acceptance report to `artifacts/pipeline_acceptance.md`.
 
-Do not treat a successful standalone script or a single orchestrator test as an end-to-end pipeline certification. The stage-by-stage review will reconcile these execution paths before a full pipeline run. A detailed code-level inventory is maintained in [`docs/repository_map.md`](docs/repository_map.md).
+Run an end-to-end acceptance pass with:
+
+```bash
+python scripts/run_pipeline.py run --require-yield
+```
+
+`--require-yield` makes the acceptance verdict fail when the run produces no extracted candidates, no consolidated leads, or no persisted leads. The command exits non-zero when any stage check fails.
+
+The standalone scripts remain supported for stage-level debugging. A successful standalone script or a single orchestrator unit test is not, by itself, end-to-end certification. A detailed code-level inventory is maintained in [`docs/repository_map.md`](docs/repository_map.md), and the live certification record is in [`docs/E2E_CERTIFICATION.md`](docs/E2E_CERTIFICATION.md).
 
 ### Standalone script inventory
 
@@ -145,6 +152,7 @@ Runtime outputs in `artifacts/` are ignored by Git. The two committed registry J
 
 - `python scripts/run_pipeline.py validate-config` checks configured crawl budgets and eligibility thresholds.
 - `python scripts/run_pipeline.py health` checks database connectivity only; it does not run the crawler or the pipeline.
+- `python scripts/run_pipeline.py run [--require-yield]` runs the orchestrated pipeline end-to-end against the configured database and writes `artifacts/pipeline_acceptance.md` plus `artifacts/pipeline_acceptance.json`.
 - `python run_validation.py` validates the available source registry, discovered-event, and crawl-telemetry artifacts. It reports recorded telemetry but does not fabricate a crawler exit code or claim browser tests were run.
 - `python run_final_tests.py` runs the default pytest suite and returns pytest's exit code. It does not execute a persistence script.
 
@@ -183,6 +191,6 @@ python -m pytest tests/live_integration -m "live_integration"
 
 ## 9. Current Known Limitations
 
-- **Execution paths need reconciliation**: the standalone scripts and `PipelineOrchestrator.run()` are separate paths and have not yet been accepted as equivalent. See the execution-path notes above.
+- **Execution paths are still separate**: the standalone scripts and the orchestrated path both work, but they have not been accepted as equivalent. The orchestrated path is now runnable via `scripts/run_pipeline.py run` and reports stage-level acceptance; the standalone scripts remain for stage-level debugging.
 - **Live infrastructure dependency**: live integration tests require configured services; their actual results must be collected from the environment in which they run.
-- **Pipeline acceptance is stage-based**: no full end-to-end GO decision should be inferred from unit tests alone.
+- **Pipeline acceptance is stage-based**: use the `PIPELINE_ACCEPTANCE` verdict from an actual `run` execution. Unit tests alone do not constitute an end-to-end GO decision.

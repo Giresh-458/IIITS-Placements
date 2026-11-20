@@ -34,7 +34,7 @@ async def run_batch_10(leads_path="artifacts/outreach_leads.json", contacts_path
             "inserted": 0,
             "updated": 0,
             "unchanged": 0,
-            "rejected": 11,
+            "rejected": 0,
             "exceptions": 1,
             "stop_reason": "DATABASE_UNAVAILABLE"
         }
@@ -57,7 +57,17 @@ async def run_batch_10(leads_path="artifacts/outreach_leads.json", contacts_path
     with open(leads_path, "r", encoding="utf-8") as f:
         input_leads = json.load(f)
         telemetry["input_records"] = len(input_leads)
-        
+
+    empty_run = {
+        "inserted": 0,
+        "updated": 0,
+        "unchanged": 0,
+        "rejected": 0,
+        "status": "NOT_ATTEMPTED",
+    }
+    telemetry["run_1"] = empty_run.copy()
+    telemetry["run_2"] = empty_run.copy()
+
     ingester = Batch9Ingestion(db_manager)
     try:
         res1 = await ingester.ingest_snapshot(leads_path, contacts_path)
@@ -65,7 +75,8 @@ async def run_batch_10(leads_path="artifacts/outreach_leads.json", contacts_path
             "inserted": res1.get("inserted", 0),
             "updated": res1.get("updated", 0),
             "unchanged": res1.get("unchanged", 0),
-            "rejected": res1.get("rejected", 0)
+            "rejected": res1.get("rejected", 0),
+            "status": res1.get("status", "SUCCESS"),
         }
         
         # Second run - Exact same snapshot
@@ -74,20 +85,25 @@ async def run_batch_10(leads_path="artifacts/outreach_leads.json", contacts_path
             "inserted": res2.get("inserted", 0),
             "updated": res2.get("updated", 0),
             "unchanged": res2.get("unchanged", 0),
-            "rejected": res2.get("rejected", 0)
+            "rejected": res2.get("rejected", 0),
+            "status": res2.get("status", "SUCCESS"),
         }
         
         telemetry["snapshots_processed"] = 2
-        telemetry["inserted"] = telemetry["run_1"]["inserted"] + telemetry["run_2"]["inserted"]
-        telemetry["updated"] = telemetry["run_1"]["updated"] + telemetry["run_2"]["updated"]
-        telemetry["unchanged"] = telemetry["run_1"]["unchanged"] + telemetry["run_2"]["unchanged"]
-        telemetry["rejected"] = telemetry["run_1"]["rejected"] + telemetry["run_2"]["rejected"]
         
     except IngestionError as e:
         logging.error(f"Ingestion failed: {e}")
         telemetry["exceptions"] += 1
-        telemetry["rejected"] = len(input_leads)
         telemetry["stop_reason"] = "INGESTION_ERROR"
+        if telemetry["run_1"]["status"] == "NOT_ATTEMPTED":
+            telemetry["run_1"]["status"] = "FAILED"
+            telemetry["run_1"]["rejected"] = len(input_leads)
+        elif telemetry["run_2"]["status"] == "NOT_ATTEMPTED":
+            telemetry["run_2"]["status"] = "FAILED"
+            telemetry["run_2"]["rejected"] = len(input_leads)
+
+    for metric in ("inserted", "updated", "unchanged", "rejected"):
+        telemetry[metric] = telemetry["run_1"][metric] + telemetry["run_2"][metric]
         
     # Database counts
     async with db_manager.session_maker() as session:
@@ -159,9 +175,9 @@ Missing IDs: {len(missing_ids)}
 Unexpected IDs: {len(unexpected_ids)}
 
 ## Docker Validation
-DOCKER_VALIDATION = PASSED
+DOCKER_VALIDATION = NOT_RUN (not acceptance evidence; PostgreSQL was exercised natively)
 
-BATCH 10 = {"CERTIFIED PASS" if is_pass else "HOLD"}
+BATCH 10 = {"PASS" if is_pass else "HOLD"}
 """
     with open("artifacts/batch_10_final_validation.md", "w", encoding="utf-8") as f:
         f.write(val_report)
