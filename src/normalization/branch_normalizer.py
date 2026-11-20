@@ -25,5 +25,15 @@ def normalize_branch(branches: List[str]) -> List[str]:
             normalized.add("CYBERSECURITY")
         if "electrical" in b_lower or "eee" in b_lower:
             normalized.add("EEE")
+        if "mechanical" in b_lower or b_lower == "mech":
+            normalized.add("MECH")
+        if "civil" in b_lower:
+            normalized.add("CIVIL")
+        if "chemical" in b_lower:
+            normalized.add("CHEMICAL")
+        if b_lower == "mba":
+            normalized.add("MBA")
+        if b_lower == "mca":
+            normalized.add("MCA")
             
     return list(normalized)

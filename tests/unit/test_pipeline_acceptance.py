@@ -95,6 +95,29 @@ def test_require_yield_rejects_an_empty_run(monkeypatch, tmp_path):
     assert _check_status(checks, "EXTRACTION") == "PASS"
 
 
+def test_acceptance_allows_expected_normalization_deduplication(monkeypatch, tmp_path):
+    monkeypatch.chdir(tmp_path)
+    _write_supporting_artifacts(tmp_path)
+    state = _complete_state()
+    state["telemetry"]["extraction_candidates"] = 3
+
+    checks = run_pipeline._acceptance_checks(state, snapshot_lead_count=1, require_yield=True)
+
+    assert _check_status(checks, "NORMALIZATION") == "PASS"
+
+
+def test_acceptance_rejects_quarantined_malformed_events(monkeypatch, tmp_path):
+    monkeypatch.chdir(tmp_path)
+    _write_supporting_artifacts(tmp_path)
+    state = _complete_state(
+        errors=[{"stage": "NORMALIZATION", "error": "Malformed event quarantined: bad record"}]
+    )
+
+    checks = run_pipeline._acceptance_checks(state, snapshot_lead_count=1, require_yield=True)
+
+    assert _check_status(checks, "NORMALIZATION") == "FAIL"
+
+
 def test_acceptance_report_records_hold_verdict(monkeypatch, tmp_path):
     monkeypatch.chdir(tmp_path)
     _write_supporting_artifacts(tmp_path)

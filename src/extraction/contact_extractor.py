@@ -121,6 +121,25 @@ def _search_result_matches_company(company_name: str, result: Dict[str, Any]) ->
     return False
 
 
+def company_match_confidence(
+    company_name: str, url: str, title: str, page_text: str
+) -> ConfidenceLevel:
+    """Score company identity using the same normalized matcher as search results.
+
+    Legal suffixes and punctuation must not downgrade an official company page:
+    "Butterfly Edufields Pvt. Ltd." and "butterflyedufields.com" are the same
+    company even though the exact string is not a substring.
+    """
+    fields = {
+        "title": title or "",
+        "body": (page_text or "")[:3000],
+        "href": url or "",
+    }
+    if _search_result_matches_company(company_name, fields):
+        return ConfidenceLevel.HIGH
+    return ConfidenceLevel.LOW
+
+
 def map_role_from_text(text: str) -> ContactRole:
     text_lower = text.lower()
     if "college" in text_lower or "placement officer" in text_lower or "t&p" in text_lower:
@@ -328,9 +347,12 @@ class BoundedDiscoveryEngine:
                         role = map_role_from_text(full_evidence)
                         side = map_side_from_role(role)
                         
-                        comp_conf = ConfidenceLevel.LOW
-                        if company_name.lower() in url.lower() or company_name.lower() in snippet.lower() or company_name.lower() in (soup.title.string.lower() if soup.title else ""):
-                            comp_conf = ConfidenceLevel.HIGH
+                        comp_conf = company_match_confidence(
+                            company_name,
+                            url,
+                            soup.title.string if soup.title else "",
+                            text_content,
+                        )
                             
                         rel_conf = ConfidenceLevel.LOW
                         if role in [ContactRole.DIRECT_HR, ContactRole.TALENT_ACQUISITION, ContactRole.CAMPUS_RECRUITMENT]:

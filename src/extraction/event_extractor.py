@@ -27,16 +27,27 @@ def extract_from_text(text: str, url: str) -> Dict[str, Any]:
         r"^\s*([A-Z][A-Za-z0-9&.,'() ]{1,60}?)\s*[–—-]\s*(?:GD Schedule\b|Group Discussion\b|Interview Schedule\b|Virtual Campus Drive\b|Campus Drive\b|Recruitment Drive\b)",
         r'(?:Company Name|Company|Company Profile|Hiring Company|Recruiting Company|Name of the Company|Company & Name)\s*(?:\||:|-)\s*([A-Z][a-zA-Z0-9\s&.,()]+?(?:LLP|Private Limited|Pvt\.? Ltd\.?|Ltd\.?|Inc\.?|Limited|Solutions|Technologies|Software|Group|Services|Enterprises|LLC|Corporation)?)(?=[\s\n\.,]+(?:for|GIET|Trident|Register|Read|Dear|on|at|with|Drive|Chennai|scheduled)|\n|\.|$|\|)',
         r'\b([A-Z][a-zA-Z0-9\s&(),\.\-]+?(?:LLP|Private Limited|Pvt\.? Ltd\.?|Ltd\.?|Inc\.?|Limited|Solutions|Technologies|Software|Group|Services|Enterprises|LLC|Corporation)?)\s*(?:\ufffd|\-|–)?\s*hiring for',
-        r'(?:Campus Recruitment Drive|Physical Campus Drive|On-Campus Recruitment Drive|On campus drive|Placement Drive|Campus Drive)\s*(?:by|with|of)\s*([A-Z][a-zA-Z0-9\s&()]+?(?:LLP|Private Limited|Pvt\.? Ltd\.?|Ltd\.?|Inc\.?|Limited|Solutions|Technologies|Software|Group|Services|Enterprises|LLC|Corporation)?)(?=[\s\n\.,]+(?:for|GIET|Trident|Register|Read|Dear|on|at|with|Drive|Chennai|scheduled)|\n|\.|$)',
+        # Company immediately after an explicit drive phrase. The lookahead
+        # stops at a comma or newline so "Prime Vector, Hosur" yields
+        # "Prime Vector" without swallowing the city or the next sentence.
+        r'(?:Virtual\s+)?(?:Campus\s+Recruitment\s+Drive|Campus\s+Recruitment\s+Drive|Campus\s+Drive|Recruitment\s+(?:Drive|Opportunity)|Placement\s+Drive)\s*(?:by|with|of)\s*([A-Z][a-zA-Z0-9\s&().\'-]+?)(?=[,:\n]|$)',
         r'shortlist for the ([a-zA-Z0-9\s\.\&\,\-]+?) Recruitment Drive',
+        # Notice headers such as "T&P-096: CAMPUS RECRUITMENT – MINTO.AI".
+        r'(?:CAMPUS\s+RECRUITMENT|CAMPUS\s+DRIVE|RECRUITMENT\s+DRIVE)\s*[–—]\s*([A-Z][A-Za-z0-9&.\'() ]+?)(?=\s*(?:-|\||\n|$))',
+        # Titles such as "Bondada Campus Recruitment Drive" or
+        # "Besant Technologies Campus Drive". Require same-line separation so
+        # a navigation label cannot be joined to the next heading.
+        r'(?:^|\n)[ \t]*(?:[A-Z][^\n]{0,40}?:\s*)?([A-Z][A-Za-z0-9&.,\'() ]{2,60}?)[ \t]+(?:Campus\s+)?(?:Recruitment\s+Drive|Campus\s+Drive)\b',
         r'(?:for the|at the)?\s*\b((?!Campus\b)[A-Z][a-zA-Z0-9\.\&\,\-]+(?:\s+[a-zA-Z0-9\.\&\,\-]+){0,4}?(?:\s+(?:Private Limited|Pvt\.? Ltd\.?|LLP|Inc\.?|Corp\.?|Services|Technologies|Technology))?)\s+(?:Campus )?Recruitment Drive',
     ]
     
     for pat in company_patterns:
         match = re.search(pat, text, re.IGNORECASE)
         if match:
-            candidate = match.group(1).strip()
-            if len(candidate) > 2 and candidate.lower() not in ["profile", "name", "company", "date", "role", "branch", "details", "click here"]:
+            candidate = _trim_company_tail(match.group(1))
+            candidate = _clean_company_candidate(candidate)
+            candidate = _reconcile_company_with_body(candidate, text)
+            if _is_valid_company_candidate(candidate):
                 extracted["company_candidate"] = candidate
                 extracted["evidence"]["company"] = {
                     "text": match.group(0),
@@ -63,20 +74,29 @@ def extract_from_text(text: str, url: str) -> Dict[str, Any]:
                 break
 
     # Branch extraction
-    branch_patterns = [
-        r'(?:Eligible Branch(?:es)?|Eligible Degree.*?Branch|Branches|B\.Tech|for B\.?tech|Academic Criteria.*?(?:Branch(?:es)?|B\.Tech|B\.E\.))[:\-\|\s]*([A-Z][a-zA-Z0-9\s,&\-/\u2013\u2014\ufffd|]+?)(?:\(|candidates|students|\n|\.|$)',
-    ]
-    for pat in branch_patterns:
-        match = re.search(pat, text, re.IGNORECASE)
-        if match:
-            candidate = match.group(1).strip()
-            if candidate.lower() not in ["branch", "branches"]:
-                extracted["branch_candidate"] = candidate
-                extracted["evidence"]["branch"] = {
-                    "text": match.group(0),
-                    "method": "structural_regex"
-                }
-                break
+    branch_list, branch_raw = _extract_branch_list(text)
+    if branch_list:
+        extracted["branch_candidates"] = branch_list
+        extracted["branch_candidate"] = branch_raw or ", ".join(branch_list)
+        extracted["evidence"]["branch"] = {
+            "text": branch_raw or ", ".join(branch_list),
+            "method": "branches_list"
+        }
+    else:
+        branch_patterns = [
+            r'(?:Eligible Branch(?:es)?|Eligible Degree.*?Branch|Branches|B\.Tech|for B\.?tech|Academic Criteria.*?(?:Branch(?:es)?|B\.Tech|B\.E\.))[:\-\|\s]*([A-Z][a-zA-Z0-9\s,&\-/\u2013\u2014\ufffd|]+?)(?:\(|candidates|students|\n|\.|$)',
+        ]
+        for pat in branch_patterns:
+            match = re.search(pat, text, re.IGNORECASE)
+            if match:
+                candidate = match.group(1).strip()
+                if candidate.lower() not in ["branch", "branches"]:
+                    extracted["branch_candidate"] = candidate
+                    extracted["evidence"]["branch"] = {
+                        "text": match.group(0),
+                        "method": "structural_regex"
+                    }
+                    break
 
     # Batch extraction
     batch_patterns = [
@@ -205,6 +225,292 @@ def _infer_campus_mode(text: str) -> str | None:
 
     return None
 
+
+_TITLE_PREFIXES = (
+    r"from\s+campus\s+to\s+career",
+    r"building\s+industry\s+connections",
+    r"empowering\s+future\s+careers",
+    r"bridging\s+talent\s+and\s+technology",
+)
+
+_BRANCH_ALIASES = (
+    (r"\bAI\s*&\s*DS\b|\bAI&DS\b|\bAIDS\b|artificial\s+intelligence(?:\s+and|\s*&)?\s+data\s+science\b", "AI_DS"),
+    (r"\bCSE\b|computer\s+science(?:\s+and|\s*&)?\s+engineering\b|computer\s+science\b", "CSE"),
+    (r"\bIT\b|information\s+technology\b", "IT"),
+    (r"\bECE\b|electronics(?:\s+and|\s*&)?\s+communication\s+engineering\b", "ECE"),
+    (r"\bEEE\b|electrical(?:\s+and|\s*&)?\s+electronics\s+engineering\b", "EEE"),
+    (r"\bMECH\b|mechanical\s+engineering\b", "MECH"),
+    (r"civil\s+engineering\b", "CIVIL"),
+    (r"cyber\s*security\b", "CYBERSECURITY"),
+    (r"chemical\s+engineering\b", "CHEMICAL"),
+    (r"\bMBA\b", "MBA"),
+    (r"\bMCA\b", "MCA"),
+)
+
+
+_INVALID_COMPANY_NAMES = {
+    "youtube",
+    "facebook",
+    "twitter",
+    "linkedin",
+    "instagram",
+    "whatsapp",
+    "telegram",
+    "google",
+    "t&p",
+    "read more",
+    "click here",
+    "registrations",
+    "registration",
+    "campus",
+    "recruitment",
+    "drive",
+    "notice",
+    "profile",
+    "name",
+    "company",
+    "date",
+    "role",
+    "branch",
+    "details",
+}
+
+
+def _is_valid_company_candidate(name: str) -> bool:
+    if not name or len(name) <= 2:
+        return False
+    lowered = name.lower().strip()
+    if lowered in _INVALID_COMPANY_NAMES:
+        return False
+    if re.fullmatch(r"[\d\s.\-]+", name):
+        return False
+    if re.match(r"^(?:for|with\s+reference)\b", lowered):
+        return False
+    return True
+
+
+def _trim_company_tail(name: str) -> str:
+    """Cut sentence/connective text that follows a company name."""
+    value = re.sub(r"\s+", " ", name or "").strip()
+    value = re.split(
+        r"(?<=[.!?])\s+(?=(?:Role|Job|Drive|Date|Interview|CTC|Batch|Branches|"
+        r"Eligibility|Location|Company|Registration|Salary|Package|Minimum|"
+        r"Selection)\b)",
+        value,
+        maxsplit=1,
+    )[0]
+    value = re.split(r"\s+(?:on|for|at|is|will|has|with|in)\b", value, maxsplit=1)[0]
+    return value
+
+
+def _clean_company_candidate(name: str) -> str:
+    """Remove page-title decoration that is not part of the company name."""
+    if not name:
+        return ""
+
+    value = re.sub(r"\s+", " ", name).strip(" \t\r\n-–—:;,|")
+    for prefix in _TITLE_PREFIXES:
+        value = re.sub(rf"^{prefix}\s*:\s*", "", value, flags=re.IGNORECASE)
+    value = re.sub(
+        r"^(?:with\s+reference\s+to\s+the|for\s+the)\s+", "", value, flags=re.IGNORECASE
+    )
+    value = re.sub(r"\s+(?:Campus|Recruitment)\s+Drive\b.*$", "", value, flags=re.IGNORECASE)
+    value = re.sub(
+        r"\s+(?:GET|PPO|Internship)\s+Recruitment\b.*$", "", value, flags=re.IGNORECASE
+    )
+    value = re.sub(
+        r"\s+for\s+(?:MBA|MCA|B\.?Tech|Diploma|B\.?E\.?)\b.*$", "", value, flags=re.IGNORECASE
+    )
+    value = re.sub(
+        r"\s*[-–—|]?\s*(?:Registrations?|Register)\b.*$", "", value, flags=re.IGNORECASE
+    )
+    value = re.sub(r"^(?:Campus|Recruitment)\s+", "", value, flags=re.IGNORECASE)
+    value = value.strip(" \t\r\n-–—:;,|")
+
+    if value.endswith(".") and not re.search(
+        r"\b(?:Pvt|Ltd|Inc|Co|Corp|LLP|Limited)\.$", value, re.IGNORECASE
+    ):
+        value = value[:-1].rstrip()
+    return value
+
+
+def _reconcile_company_with_body(name: str, text: str) -> str:
+    """Drop a trailing drive-mode adjective only when the page names the shorter company."""
+    for suffix in ("Virtual", "Physical", "Online", "Pooled", "Pool"):
+        base = re.sub(rf"\s+{suffix}$", "", name, flags=re.IGNORECASE)
+        if base != name and re.search(rf"\bby\s+{re.escape(base)}\b", text, re.IGNORECASE):
+            return base
+    return name
+
+
+def _extract_branch_list(text: str) -> tuple[list[str], str | None]:
+    """Extract named engineering branches from narrative or labelled lists."""
+    segments = []
+    raw_label = None
+
+    narrative = re.search(
+        r"(?:for\s+)?(?:final[- ]year\s+)?students\s+(?:of|from)\s+the\s+"
+        r"([\s\S]{0,600}?)\s+departments?\b",
+        text,
+        re.IGNORECASE,
+    )
+    if narrative:
+        segments.append(narrative.group(1))
+
+    labelled = re.search(
+        r"(?:Eligible\s+Branches?|Branches?|Eligible\s+Qualification|Eligible\s+Degree)\s*[:\-]?\s*"
+        r"([\s\S]{0,600}?)"
+        r"(?=\n\s*(?:Minimum|CGPA|Eligible\s+Batch|Job\s+Location|Location|Academic|"
+        r"Selection|Required|Salary|CTC|Stipend|Internship|Full[- ]Time|Duration|"
+        r"Registration|Important)\b|\n\s*\n|$)",
+        text,
+        re.IGNORECASE,
+    )
+    if labelled:
+        segments.append(labelled.group(1))
+        raw_label = labelled.group(1).strip()
+
+    found: list[str] = []
+    for segment in segments:
+        for pattern, code in _BRANCH_ALIASES:
+            if code not in found and re.search(pattern, segment, re.IGNORECASE):
+                found.append(code)
+
+    raw = raw_label or (narrative.group(1).strip() if narrative else None)
+    return found, raw
+
+
+def _company_from_notice_header(header: str) -> str | None:
+    """Extract a company from an accordion notice title such as 'T&P-096: ...'."""
+    if not header:
+        return None
+
+    text = re.sub(
+        r"^\s*\d{1,2}\s*,\s*[A-Za-z]{3,}\s*\d{4}\s*:\s*", "", header, flags=re.IGNORECASE
+    )
+    text = re.sub(r"^\s*T&P\s*[-–—]?\s*\d+\s*:\s*", "", text, flags=re.IGNORECASE)
+    text = re.sub(r"^\s*\d{2,4}\s*:\s*", "", text)
+
+    patterns = (
+        r"(.+?)\s+Campus\s+Recruitment\s+Drive\b",
+        r"(.+?)\s*[–—]\s*Recruitment\s+Drive\b",
+        r"(.+?)\s+Recruitment\s*[–—]\s*",
+        r"(.+?)\s+Recruitment\s+Drive\b",
+        r"(.+?)\s*[–—]\s*(?:Online\s+Assessment|Assessment|Interview|Schedule|Eligibility|Registration|Test)\b",
+        r"[–—|]\s*([A-Z][A-Za-z0-9&.'-]{1,40})\s+RECRUITMENT\b",
+        r"(?:CAMPUS\s+RECRUITMENT|CAMPUS\s+DRIVE|RECRUITMENT\s+DRIVE)\s*[–—]\s*(.+)",
+        r"(?:Campus\s+Recruitment(?:\s+Drive|\s+Opportunity)?|Recruitment\s+Drive)\s+(?:by|with|of)\s+(.+)",
+    )
+    for pattern in patterns:
+        match = re.search(pattern, text, re.IGNORECASE)
+        if not match:
+            continue
+        candidate = match.group(1)
+        candidate = re.split(r"\s+[-–—]\s+|\s+\|\s+", candidate)[0]
+        candidate = re.sub(
+            r"\s*[-–—]?\s*Registrations?\b.*$", "", candidate, flags=re.IGNORECASE
+        )
+        candidate = _clean_company_candidate(candidate)
+        if candidate.lower() in {
+            "campus",
+            "recruitment",
+            "campus recruitment",
+            "recruitment drive",
+            "campus drive",
+        }:
+            continue
+        if _is_valid_company_candidate(candidate) and len(candidate) <= 80:
+            return candidate
+    return None
+
+
+def _extract_accordion_candidates(html: str, url: str, metadata: dict) -> list:
+    """Extract one candidate per inline accordion notice (feed pages such as RGUKT)."""
+    if not html:
+        return []
+
+    from bs4 import BeautifulSoup
+
+    from src.extraction.date_normalizer import extract_dates
+    from src.models.domain import HiringEventCandidate
+
+    soup = BeautifulSoup(html, "html.parser")
+    pairs = []
+    seen_targets = set()
+
+    for control in soup.find_all("a", attrs={"data-toggle": True}):
+        href = control.get("href") or ""
+        if not href.startswith("#"):
+            continue
+        target_id = href[1:]
+        if not target_id or target_id in seen_targets:
+            continue
+        target = soup.find(id=target_id)
+        if target is None:
+            continue
+        header = control.get_text(" ", strip=True)
+        body = target.get_text("\n", strip=True)
+        if not header or not body:
+            continue
+        seen_targets.add(target_id)
+        pairs.append((header, body, target_id))
+
+    if len(pairs) < 2:
+        return []
+
+    hiring = re.compile(
+        r"recruit|hiring|internship|campus\s+drive|placement\s+drive|\bppo\b",
+        re.IGNORECASE,
+    )
+    candidates = []
+    for header, body, target_id in pairs:
+        combined = f"{header}\n{body}"
+        if not hiring.search(combined):
+            continue
+
+        extracted = extract_from_text(combined, url)
+        company = _company_from_notice_header(header) or extracted.get("company_candidate")
+        company = _clean_company_candidate(company or "")
+        if not _is_valid_company_candidate(company):
+            continue
+
+        branches = extracted.get("branch_candidates")
+        if not branches:
+            branches, _ = _extract_branch_list(combined)
+        candidate = HiringEventCandidate(
+            event_url=f"{url}#{target_id}",
+            source_seed_url=metadata.get("seed_url") or "",
+            institution=metadata.get("institution") or "UNKNOWN",
+            event_title=header[:300],
+            company_name=company,
+            role=extracted.get("role_candidate"),
+            ctc_raw=extracted.get("ctc_candidate"),
+            batch=extracted.get("batch_candidate"),
+            eligible_branches=list(branches),
+            campus_mode=extracted.get("campus_mode_candidate"),
+            evidence=dict(extracted.get("evidence") or {}),
+            raw_text_excerpt=combined[:1000],
+        )
+        candidate.evidence["company"] = {"text": header, "method": "notice_header"}
+        if branches:
+            candidate.evidence["branch"] = {
+                "text": ", ".join(branches),
+                "method": "branches_list",
+            }
+
+        event_date, event_raw, event_conf, reg_date, reg_raw, _ = extract_dates(
+            combined, combined
+        )
+        candidate.event_date = event_date
+        candidate.event_date_raw = event_raw
+        candidate.event_date_confidence = event_conf
+        candidate.registration_deadline = reg_date
+        candidate.registration_deadline_raw = reg_raw
+        candidates.append(candidate)
+
+    return candidates
+
+
 def get_page_type(url: str, text: str) -> str:
     """Legacy helper for crawler."""
     t = text.lower()
@@ -215,22 +521,40 @@ def get_page_type(url: str, text: str) -> str:
 
 def _looks_like_event_listing(scope) -> bool:
     """Identify archive/index pages whose text combines multiple unrelated notices."""
-    event_terms = re.compile(
-        r"\b(campus|placement|recruitment|hiring|job opening|career drive|placement drive)\b",
+    heading_terms = re.compile(
+        r"\b(recruitment|hiring|placement|campus\s+drive|drive)\b",
         re.IGNORECASE,
     )
-    event_headings = {
-        re.sub(r"\s+", " ", heading.get_text(" ", strip=True)).strip().lower()
-        for heading in scope.find_all(["h2", "h3", "h4", "h5"])
-        if event_terms.search(heading.get_text(" ", strip=True))
-    }
-    event_links = [
-        link for link in scope.find_all("a", href=True)
-        if event_terms.search(
-            f"{link.get_text(' ', strip=True)} {link.get('href', '')}"
-        )
-    ]
-    return len(event_headings) >= 2 or len(event_links) >= 5
+    metadata_heading = re.compile(
+        r"^(location|host|start\s+date|end\s+date|time|date|venue)\b",
+        re.IGNORECASE,
+    )
+
+    event_headings = set()
+    for heading in scope.find_all(["h2", "h3", "h4", "h5"]):
+        text = re.sub(r"\s+", " ", heading.get_text(" ", strip=True)).strip()
+        if not text or metadata_heading.match(text):
+            continue
+        if heading_terms.search(text):
+            event_headings.add(text.lower())
+
+    # A detail page often repeats its own title in an H1 and an H2. Deduplicate
+    # first so that repetition is not mistaken for a multi-notice archive.
+    if len(event_headings) >= 2:
+        return True
+
+    event_links = set()
+    for link in scope.find_all("a", href=True):
+        label = link.get_text(" ", strip=True)
+        searchable = f"{label} {link.get('href', '')}"
+        if heading_terms.search(searchable) or re.search(
+            r"\b(campus|placement|notice)\b", searchable, re.IGNORECASE
+        ):
+            event_links.add((link.get("href", ""), label.lower()))
+
+    # Only treat a heading-less page as a listing when it carries many
+    # distinct event links (for example, a notice-board index).
+    return len(event_headings) == 0 and len(event_links) >= 5
 
 
 def _extract_candidate_text(html: str, fallback_text: str, url: str) -> str | None:
@@ -419,6 +743,14 @@ def extract_event_candidate(html: str, text: str, url: str, metadata: dict = Non
     if not extracted.get("company_candidate"):
         return None
 
+    branches = extracted.get("branch_candidates")
+    if branches is None:
+        branches = (
+            [b.strip() for b in extracted.get("branch_candidate", "").split(",")]
+            if extracted.get("branch_candidate")
+            else []
+        )
+
     return HiringEventCandidate(
         event_url=url,
         source_seed_url=metadata.get('seed_url') if metadata and metadata.get('seed_url') else "",
@@ -428,7 +760,7 @@ def extract_event_candidate(html: str, text: str, url: str, metadata: dict = Non
         role=extracted.get("role_candidate"),
         ctc_raw=extracted.get("ctc_candidate"),
         batch=extracted.get("batch_candidate"),
-        eligible_branches=[b.strip() for b in extracted.get("branch_candidate", "").split(',')] if extracted.get("branch_candidate") else [],
+        eligible_branches=branches,
         campus_mode=extracted.get("campus_mode_candidate"),
         evidence=extracted.get("evidence", {}),
         raw_text_excerpt=text[:1000]
@@ -462,6 +794,16 @@ def extract_candidates_from_pages(pages):
                 f"Crawled page record {index} requires an institution."
             )
 
+        metadata = {"institution": institution, "seed_url": seed_url}
+
+        # Inline feed pages (for example, Bootstrap accordions) carry several
+        # notices in one document. Parse each notice block separately before
+        # falling back to single-article extraction.
+        feed_candidates = _extract_accordion_candidates(html, url, metadata)
+        if feed_candidates:
+            candidates.extend(feed_candidates)
+            continue
+
         scoped_text = _extract_candidate_text(html, text, url)
         if scoped_text is None:
             continue
@@ -470,7 +812,7 @@ def extract_candidates_from_pages(pages):
             "",
             scoped_text,
             url,
-            {"institution": institution, "seed_url": seed_url},
+            metadata,
         )
         if not candidate:
             continue

@@ -88,3 +88,48 @@ def test_deduplication_unions_provenance_and_evidence_from_all_candidates():
         "Berger Paints – GD Schedule",
         "Company: Berger Paints",
     }
+
+
+def _company_candidate(company, institution, branches=None, date_raw=None):
+    return HiringEventCandidate(
+        institution=institution,
+        company_name=company,
+        event_title="Campus Drive",
+        event_url=f"https://example.edu/{company.replace(' ', '-')}",
+        source_seed_url="https://example.edu/",
+        eligible_branches=branches or [],
+        event_date_raw=date_raw,
+    )
+
+
+def test_branch_codes_survive_normalization():
+    normalized = normalize_candidates(
+        [_company_candidate("Example Corp", "GIET", ["MECH", "CIVIL"])]
+    )
+
+    assert len(normalized) == 1
+    assert {"MECH", "CIVIL"} <= set(normalized[0].eligible_branches)
+
+
+def test_archive_seed_and_company_variants_merge_when_one_date_exists():
+    normalized = normalize_candidates(
+        [
+            _company_candidate("Vespar Media pvt ltd", "GIET Archive"),
+            _company_candidate("Vespar Media LLP", "GIET", date_raw="30th October 2026"),
+        ]
+    )
+
+    assert len(normalized) == 1
+    assert normalized[0].event_date == "2026-10-30"
+
+
+def test_ambiguous_dates_do_not_merge_an_undated_notice():
+    normalized = normalize_candidates(
+        [
+            _company_candidate("Vespar Media pvt ltd", "GIET Archive"),
+            _company_candidate("Vespar Media LLP", "GIET", date_raw="30th October 2026"),
+            _company_candidate("Vespar Media LLP", "GIET", date_raw="12th November 2026"),
+        ]
+    )
+
+    assert len(normalized) == 3

@@ -41,7 +41,7 @@ set API_BASE_URL=http://127.0.0.1:8000
 
 Command: `python -m pytest -q`
 
-Result: `246 passed, 2 skipped, 13 deselected` (the 13 deselections are the live integration tests).
+Result: `261 passed, 2 skipped, 13 deselected` (the 13 deselections are the live integration tests).
 
 ### Live integration suite
 
@@ -52,7 +52,7 @@ Result: `13 passed`.
 ### Orchestrated pipeline acceptance
 
 Command: `python scripts/run_pipeline.py run --require-yield`
-Run ID: `run_ad1ec34854c9`
+Run ID: `run_a7a43fe0732b`
 Verdict: `PIPELINE_ACCEPTANCE = PASS`
 Report: `artifacts/pipeline_acceptance.md` (machine-readable copy: `artifacts/pipeline_acceptance.json`)
 
@@ -60,18 +60,21 @@ Report: `artifacts/pipeline_acceptance.md` (machine-readable copy: `artifacts/pi
 |---|---|---|
 | Discovery | PASS | 5 crawlable sources selected from `artifacts/crawl_seed_registry.json` |
 | Crawling | PASS | 5/5 sources produced pages; 58 URLs fetched |
-| Extraction | PASS | 58 pages examined; 12 candidates found |
-| Normalization | PASS | 12 normalized events from 12 candidates |
-| Qualification | PASS | 1 qualified, 11 rejected |
-| Evidence | PASS | 13 evidence records; 0 events without evidence |
-| Contact Intelligence | PASS | Batch 7 output present (0 normalized contacts) |
-| Consolidation | PASS | 1 outreach lead; Batch 8 exceptions = 0 |
-| Persistence | PASS | Snapshot `snap_20261120164018_fa38a7ec` persisted 1 lead matching 1 consolidated lead |
+| Extraction | PASS | 58 pages examined; 42 candidates found |
+| Normalization | PASS | 37 normalized events from 42 candidates; 5 duplicates collapsed |
+| Qualification | PASS | 21 qualified, 16 rejected |
+| Evidence | PASS | 97 evidence records; 0 events without evidence |
+| Contact Intelligence | PASS | Batch 7 output present (0 verified contacts) |
+| Consolidation | PASS | 21 outreach leads; Batch 8 exceptions = 0 |
+| Persistence | PASS | Snapshot `snap_20261120181340_c981e389` persisted 21 leads matching 21 consolidated leads |
 | State | PASS | `terminal_status=SUCCESS`, 0 errors |
-| Yield | PASS | 12 candidates, 1 lead, 1 persisted lead |
+| Yield | PASS | 42 candidates, 21 leads, 21 persisted leads |
 
-Run duration: 101.09 seconds. Persistence counters for this run: `inserts=0`, `updates=1`, `unchanged=0`
-(the lead was already present from the preceding probe run and was updated under the new snapshot).
+Run duration: 243.94 seconds. Persistence counters for this run: `inserts=0`, `updates=21`, `unchanged=0`
+(the leads were already present from the preceding run and were updated under the new snapshot).
+
+The page-level comparison, false positives, false negatives, and remaining limitations are recorded
+in [`docs/GROUNDEDNESS_AUDIT.md`](GROUNDEDNESS_AUDIT.md).
 
 ### Standalone persistence checks
 
@@ -84,7 +87,7 @@ Run duration: 101.09 seconds. Persistence counters for this run: `inserts=0`, `u
 
 - `GET /health` → `{"status": "ok"}`
 - `GET /health/db` → `{"status": "ok"}`
-- `GET /leads/stats/summary` → `{"total_leads": 1, "by_priority": {"P2": 1}, "by_contact_status": {"CONTACT_DISCOVERY_INCOMPLETE": 1}, "by_operational_status": {"NEW": 1}}`
+- `GET /leads/stats/summary` → `{"total_leads": 21, "by_priority": {"P3": 15, "P2": 6}, "by_contact_status": {"CONTACT_DISCOVERY_INCOMPLETE": 11, "NO_VERIFIED_PUBLIC_RECRUITMENT_PHONE": 10}, "by_operational_status": {"NEW": 21}}`
 
 ## Certification scope and caveats
 

@@ -1,0 +1,172 @@
+"""Groundedness regressions taken from live crawl findings (2026-11-20).
+
+Each case reproduces a real page structure that previously produced a false
+positive or false negative. Expected values are taken from the live page text.
+"""
+
+from src.extraction.event_extractor import extract_candidates_from_pages, extract_from_text
+from src.normalization.branch_normalizer import normalize_branch
+
+
+def _page(html, text, url, institution):
+    return {
+        "url": url,
+        "seed_url": url,
+        "institution": institution,
+        "html": html,
+        "text": text,
+        "depth": 1,
+    }
+
+
+def test_aaa_narrative_department_list_becomes_branches():
+    text = (
+        "Campus Recruitment Drive\nby\nInnowell Groups Pvt. Ltd., Sivakasi\n, on\n"
+        "11 November 2026 (Wednesday)\nfor final-year students of the\n"
+        "Artificial Intelligence and Data Science (AI&DS), Computer Science and "
+        "Engineering (CSE), Cyber Security, Civil Engineering, Electronics and "
+        "Communication Engineering (ECE), Electrical and Electronics Engineering "
+        "(EEE), Information Technology (IT), and Mechanical Engineering\n"
+        "departments."
+    )
+
+    result = extract_from_text(text, "https://aaaenggcoll.ac.in/event")
+
+    assert result["company_candidate"].startswith("Innowell Groups Pvt. Ltd")
+    assert set(result["branch_candidates"]) == {
+        "AI_DS",
+        "CSE",
+        "CYBERSECURITY",
+        "CIVIL",
+        "ECE",
+        "EEE",
+        "IT",
+        "MECH",
+    }
+
+
+def test_virtual_is_not_part_of_prime_vector_company_name():
+    text = (
+        "From Campus to Career: Prime Vector Virtual Recruitment Drive on 06-10-2026\n"
+        "AAA College of Engineering and Technology\nsuccessfully conducted a\n"
+        "Virtual Campus Recruitment Drive\nby\nPrime Vector, Hosur\n, on\n"
+        "06 October 2026 (Tuesday)"
+    )
+
+    result = extract_from_text(text, "https://aaaenggcoll.ac.in/event")
+
+    assert result["company_candidate"] == "Prime Vector"
+
+
+def test_repeated_detail_page_title_is_not_treated_as_an_archive():
+    html = """
+    <html><body>
+      <h1>Campus Drive by Vespar Media LLP</h1>
+      <h2>Campus Drive by Vespar Media LLP</h2>
+      <h3>Location: GIET Campus, Bhubaneswar</h3>
+      <p>Vespar Media LLP conducted a Campus Selection Drive at GIET Autonomous.</p>
+      <a href="https://giet.edu.in/event/campus-drive-by-techrays-labs-pvt-ltd/">Read More</a>
+      <a href="https://giet.edu.in/event/campus-drive-by-vespar-media-llp/">Read More</a>
+    </body></html>
+    """
+    url = "https://giet.edu.in/event/campus-drive-by-vespar-media-llp"
+    text = "Campus Drive by Vespar Media LLP Location: GIET Campus, Bhubaneswar"
+    page = _page(html, text, url, "GIET")
+
+    candidates = extract_candidates_from_pages([page])
+
+    assert len(candidates) == 1
+    assert candidates[0].company_name == "Vespar Media LLP"
+
+
+def test_notice_page_title_supplies_company_name():
+    html = """
+    <html><body>
+      <h1>Besant Technologies Campus Drive</h1>
+      <p>NOTICE</p>
+      <p>Besant Technologies Campus Drive</p>
+    </body></html>
+    """
+    url = "https://giet.edu.in/notice/besant-technologies-campus-drive-2"
+    page = _page(html, html, url, "GIET Archive")
+
+    candidates = extract_candidates_from_pages([page])
+
+    assert len(candidates) == 1
+    assert candidates[0].company_name == "Besant Technologies"
+
+
+def test_inline_accordion_feed_emits_one_candidate_per_notice():
+    html = """
+    <html><body><div id="accordion">
+      <a class="card-link" data-toggle="collapse" href="#c1">
+        19, Nov 2026: T&P-096: CAMPUS RECRUITMENT – MINTO.AI - Registrations -Reg.
+      </a>
+      <div id="c1" class="collapse"><div class="card-body">
+        CAMPUS RECRUITMENT – MINTO.AI
+        The Training &amp; Placement Office invites applications for the recruitment drive by
+        Minto.ai.
+        Designation:
+        Graduate Engineer Trainee
+        CTC:
+        ₹3.60 LPA
+        Eligible Branches:
+        Mechanical Engineering
+        Electronics &amp; Communication Engineering
+        Minimum CGPA:
+        6.5
+      </div></div>
+      <a class="card-link" data-toggle="collapse" href="#c2">
+        19, Nov 2026: T&amp;P-95: CAMPUS RECRUITMENT – BUTTERFLY EDUFIELDS PVT. LTD.
+      </a>
+      <div id="c2" class="collapse"><div class="card-body">
+        CAMPUS RECRUITMENT – BUTTERFLY EDUFIELDS PVT. LTD.
+        The Training &amp; Placement Office invites registrations for the internship
+        opportunity offered by Butterfly Edufields Pvt. Ltd.
+        Branches:
+        Electronics &amp; Communication Engineering (ECE) and Mechanical Engineering
+        Minimum CGPA:
+        7.0
+      </div></div>
+      <a class="card-link" data-toggle="collapse" href="#c3">
+        12, Nov 2026: T&amp;P-087: EPAM – Online Assessment | Schedule - Reg.
+      </a>
+      <div id="c3" class="collapse"><div class="card-body">
+        EPAM – Online Assessment | 12 November 2026
+        The shortlisted candidates for the EPAM Campus Recruitment Process are informed
+        that the online assessment is scheduled for today.
+        Date:
+        12 November 2026
+      </div></div>
+    </div></body></html>
+    """
+    url = "https://hub.rgukt.ac.in/hub/tnp/index/0"
+    page = _page(html, html, url, "RGUKT Basar")
+
+    candidates = extract_candidates_from_pages([page])
+
+    companies = {candidate.company_name.rstrip(".") for candidate in candidates}
+    assert companies == {"MINTO.AI", "BUTTERFLY EDUFIELDS PVT. LTD", "EPAM"}
+    minto = next(c for c in candidates if c.company_name.startswith("MINTO.AI"))
+    assert {"MECH", "ECE"} <= set(minto.eligible_branches)
+
+
+def test_social_navigation_is_not_extracted_as_a_company():
+    html = """
+    <html><body>
+      <p>Facebook X Twitter LinkedIn Instagram Whatsapp Youtube</p>
+      <h1>Campus drive for B-Tech students of batch 2026-2027</h1>
+      <p>NOTICE</p>
+      <p>Campus drive for B-Tech students of batch 2026-2027</p>
+    </body></html>
+    """
+    url = "https://giet.edu.in/notice/campus-drive-for-b-tech-students-of-batch-2026-2027-4"
+    page = _page(html, html, url, "GIET Archive")
+
+    assert extract_candidates_from_pages([page]) == []
+
+
+def test_mechanical_civil_and_chemical_branches_survive_normalization():
+    normalized = normalize_branch(["MECH", "CIVIL", "CHEMICAL"])
+
+    assert set(normalized) == {"MECH", "CIVIL", "CHEMICAL"}

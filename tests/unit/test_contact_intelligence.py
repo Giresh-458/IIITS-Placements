@@ -3,6 +3,7 @@ from src.models.contact import (
     NormalizedContact, ContactRole, ContactSide, PhoneVerificationState,
     ConfidenceLevel, ContactCurrentness
 )
+from src.extraction.contact_extractor import company_match_confidence
 from src.verification.contact_verifier import verify_contact, is_likely_phone
 
 def test_a_official_recruiter():
@@ -447,3 +448,50 @@ def test_v_empty_company_search_is_marked_incomplete():
 
     assert status == PhoneVerificationState.CONTACT_DISCOVERY_INCOMPLETE.value
     assert "NO_SEARCH_RESULTS" in reason
+
+
+def test_company_match_confidence_accepts_official_domain_with_legal_suffix():
+    confidence = company_match_confidence(
+        "BUTTERFLY EDUFIELDS PVT. LTD.",
+        "https://butterflyedufields.com/pages/contact",
+        "Contact – Butterfly Edufields",
+        "Contact page for Butterfly Edufields",
+    )
+
+    assert confidence == ConfidenceLevel.HIGH
+
+
+def test_company_match_confidence_rejects_unrelated_similar_domain():
+    confidence = company_match_confidence(
+        "Otech Soft Solution Pvt. Ltd.",
+        "https://otechnos.com/",
+        "Otechnos",
+        "Responsive website development solutions",
+    )
+
+    assert confidence == ConfidenceLevel.LOW
+
+
+def test_official_domain_contact_is_not_rejected_as_wrong_company():
+    contact = NormalizedContact(
+        contact_id="c1",
+        company_canonical_id="c1",
+        company_name="BUTTERFLY EDUFIELDS PVT. LTD.",
+        contact_role=ContactRole.UNKNOWN,
+        contact_side=ContactSide.COMPANY,
+        phone_raw="04027711020",
+        phone_normalized="04027711020",
+        source_url="https://butterflyedufields.com/pages/contact",
+        source_type="PUBLIC_WEB",
+        evidence_text="Contact page for Butterfly Edufields",
+        evidence_location="page",
+        retrieved_at="2026-11-20",
+        recruitment_relevance_confidence=ConfidenceLevel.LOW,
+        company_match_confidence=ConfidenceLevel.HIGH,
+    )
+
+    verified = verify_contact(contact)
+
+    assert verified.verification_state != PhoneVerificationState.REJECTED_WRONG_COMPANY
+    assert verified.verification_state == PhoneVerificationState.REJECTED_WRONG_CONTEXT
+

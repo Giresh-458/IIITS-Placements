@@ -1,4 +1,6 @@
 import hashlib
+import re
+from collections import defaultdict
 from typing import List, Dict, Any
 from datetime import datetime
 import os
@@ -15,14 +17,51 @@ from src.normalization.date_normalizer import normalize_dates
 def generate_deterministic_id(identity: str) -> str:
     return hashlib.sha256(identity.encode('utf-8')).hexdigest()
 
+
+def _canonical_institution_key(name: str) -> str:
+    """Treat an institution's archive seed as the same institution."""
+    value = re.sub(r"\s+archive\s*$", "", name or "", flags=re.IGNORECASE)
+    return value.strip() or "UNKNOWN"
+
+
+def _canonical_company_key(name: str) -> str:
+    """Collapse legal-suffix and punctuation variants of the same company."""
+    value = (name or "").upper()
+    value = re.sub(
+        r"\b(?:PVT|PRIVATE|LIMITED|LTD|LLP|INC|CORP|CORPORATION|COMPANY)\b",
+        " ",
+        value,
+    )
+    value = re.sub(r"[^A-Z0-9]+", " ", value)
+    return re.sub(r"\s+", " ", value).strip() or "UNKNOWN"
+
+
 def normalize_candidates(candidates: List[HiringEventCandidate]) -> List[NormalizedHiringEvent]:
     dedup_map = {}
-    
+
+    # An undated notice and a dated notice for the same company at the same
+    # institution describe one drive. Inherit the date only when the group has
+    # exactly one known date; ambiguous groups stay separate.
+    group_dates = defaultdict(set)
+    for row in candidates:
+        raw_date_text = row.event_date_raw or (
+            row.event_date.isoformat() if row.event_date else ""
+        )
+        ev_date, _, _, _, _, _ = normalize_dates(raw_date_text, "")
+        if ev_date:
+            group_dates[
+                (
+                    _canonical_institution_key(row.institution),
+                    _canonical_company_key(row.company_name),
+                )
+            ].add(ev_date)
+
     for row in candidates:
         inst = row.institution
         raw_comp = row.company_name or ""
         raw_role = row.role or ""
-        raw_branches = ", ".join(row.eligible_branches) if row.eligible_branches else ""
+        raw_branch_list = list(row.eligible_branches) if row.eligible_branches else []
+        raw_branches = ", ".join(raw_branch_list)
         raw_batch = row.batch or ""
         raw_ctc = row.ctc_raw if row.ctc_raw else (str(row.ctc) if row.ctc else "")
         raw_date_text = row.event_date_raw or (row.event_date.isoformat() if row.event_date else "")
@@ -69,7 +108,7 @@ def normalize_candidates(candidates: List[HiringEventCandidate]) -> List[Normali
         role_fam, role_sub, role_warn, role_valid = normalize_role(raw_role)
         if not role_fam: role_fam = "UNKNOWN"
         
-        branch_norm = normalize_branch([raw_branches] if raw_branches else [])
+        branch_norm = normalize_branch(raw_branch_list)
         batch_norm, batch_warn = normalize_batch(raw_batch)
         
         ctc_amt, ctc_curr, ctc_unit, ctc_per, ctc_warn = normalize_compensation(raw_ctc, "")
@@ -82,12 +121,17 @@ def normalize_candidates(candidates: List[HiringEventCandidate]) -> List[Normali
         campus_mode = normalize_campus_mode(raw_campus, "")
         event_type = "RECRUITMENT_DRIVE" if comp_norm != "UNKNOWN" else "UNKNOWN"
         
-        id_comp = comp_norm if comp_norm != "UNKNOWN" else "UNKNOWN"
+        id_comp = _canonical_company_key(raw_comp)
+        id_inst = _canonical_institution_key(inst)
         id_date = ev_date if ev_date else "UNKNOWN"
-        id_inst = inst
-        
+
+        if id_date == "UNKNOWN" and id_comp != "UNKNOWN":
+            known_dates = group_dates.get((id_inst, id_comp), set())
+            if len(known_dates) == 1:
+                id_date = next(iter(known_dates))
+
         identity = f"{id_inst}|{id_comp}|{id_date}"
-        
+
         if comp_norm == "UNKNOWN":
             id_role = role_fam if role_fam != "UNKNOWN" else "UNKNOWN"
             id_url = source_url
