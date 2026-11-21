@@ -113,6 +113,65 @@ def render_overview(leads, stats, contacts, health):
     with col8:
         st.metric("Failed/Degraded Sources", failed_sources)
 
+@st.cache_data(ttl=60)
+def fetch_outreach_companies():
+    try:
+        return requests.get(f"{API_URL}/outreach/companies", timeout=10).json()
+    except (requests.RequestException, ValueError):
+        return []
+
+
+@st.cache_data(ttl=60)
+def fetch_outreach_review():
+    try:
+        return requests.get(f"{API_URL}/outreach/review", timeout=10).json()
+    except (requests.RequestException, ValueError):
+        return []
+
+
+def render_outreach_companies(companies, review):
+    st.header("Outreach Companies — CSE/ECE LPA Gate")
+    st.caption(
+        "Companies from other colleges that meet CSE ≥ 10 LPA or ECE ≥ 6.5 LPA. "
+        "Missing CTC or branches are not assumed; they appear under review."
+    )
+
+    if companies:
+        rows = []
+        for company in companies:
+            drive = company.get("most_recent_drive") or {}
+            rows.append(
+                {
+                    "Company": company.get("company"),
+                    "CSE fit": company.get("cse_fit"),
+                    "ECE fit": company.get("ece_fit"),
+                    "Best CTC (LPA)": company.get("best_ctc_lpa"),
+                    "Branches": ", ".join(company.get("branches") or []),
+                    "Source colleges": ", ".join(company.get("source_colleges") or []),
+                    "Drive date": drive.get("event_date"),
+                    "Days since": drive.get("days_since_event"),
+                    "Freshness": drive.get("freshness"),
+                    "Contact status": company.get("contact_status"),
+                    "Verified phones": ", ".join(
+                        str(contact.get("phone"))
+                        for contact in company.get("verified_contacts") or []
+                        if contact.get("phone")
+                    ),
+                }
+            )
+        st.dataframe(pd.DataFrame(rows), use_container_width=True)
+    else:
+        st.info("No company meets the current CSE/ECE package gate.")
+
+    st.markdown(f"[Download outreach CSV]({API_URL}/outreach/companies/export)")
+
+    with st.expander("Review list (below threshold / missing data)"):
+        if review:
+            st.dataframe(pd.DataFrame(review), use_container_width=True)
+        else:
+            st.info("No review records.")
+
+
 def render_active_opportunities(leads):
     st.header("Active Opportunities 🔴")
     if not leads:
@@ -261,12 +320,15 @@ def main():
     health = fetch_health()
     runs = fetch_runs()
     alerts = fetch_alerts()
+    outreach_companies = fetch_outreach_companies()
+    outreach_review = fetch_outreach_review()
 
     tabs = st.tabs([
-        "Overview", 
-        "Active Opportunities", 
-        "Hot Outreach Leads", 
-        "Contact Intelligence", 
+        "Overview",
+        "Outreach Companies",
+        "Active Opportunities",
+        "Hot Outreach Leads",
+        "Contact Intelligence",
         "Source Health",
         "Run History",
         "Alerts",
@@ -276,18 +338,20 @@ def main():
     with tabs[0]:
         render_overview(leads, stats, contacts, health)
     with tabs[1]:
-        render_active_opportunities(leads)
+        render_outreach_companies(outreach_companies, outreach_review)
     with tabs[2]:
-        render_hot_leads(leads)
+        render_active_opportunities(leads)
     with tabs[3]:
-        render_contact_intelligence(contacts)
+        render_hot_leads(leads)
     with tabs[4]:
-        render_source_health(health)
+        render_contact_intelligence(contacts)
     with tabs[5]:
-        render_run_history(runs)
+        render_source_health(health)
     with tabs[6]:
-        render_alerts(alerts)
+        render_run_history(runs)
     with tabs[7]:
+        render_alerts(alerts)
+    with tabs[8]:
         render_export()
 
 if __name__ == "__main__":

@@ -166,7 +166,50 @@ def test_social_navigation_is_not_extracted_as_a_company():
     assert extract_candidates_from_pages([page]) == []
 
 
+def test_singular_eligible_branch_label_is_parsed():
+    text = (
+        "Eligible Branch:\n"
+        "B.Tech./B.E. – CSE\n"
+        "Minimum CGPA:\n7.5 and above\n"
+        "CTC:\n₹4.00–₹5.00 LPA"
+    )
+
+    result = extract_from_text(text, "https://example.edu/notice")
+
+    assert result["branch_candidates"] == ["CSE"]
+    assert result["ctc_candidate"] == "5.00 LPA"
+
+
 def test_mechanical_civil_and_chemical_branches_survive_normalization():
     normalized = normalize_branch(["MECH", "CIVIL", "CHEMICAL"])
 
     assert set(normalized) == {"MECH", "CIVIL", "CHEMICAL"}
+
+
+def test_sidebar_none_layout_wrapper_does_not_delete_the_article():
+    html = """
+    <html><body>
+      <div class="sidebar-none sidebar-divider-off">
+        <h1 class="entry-title">Campus Placement Drive by Alpha Corp</h1>
+        <article>
+          <div class="entry-content">
+            Campus Recruitment Drive by Alpha Corp.
+            Eligible Branches: CSE.
+            CTC: 12 LPA.
+          </div>
+        </article>
+      </div>
+    </body></html>
+    """
+    page = _page(
+        html,
+        html,
+        "https://adgips.example/placement-notice/alpha-corp",
+        "ADGIPS",
+    )
+
+    candidates = extract_candidates_from_pages([page])
+
+    assert len(candidates) == 1
+    assert candidates[0].company_name.startswith("Alpha Corp")
+    assert candidates[0].eligible_branches == ["CSE"]

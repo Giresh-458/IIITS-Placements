@@ -39,10 +39,11 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(title="Placement Intelligence API", version="0.1.0", lifespan=lifespan)
 
-from src.api.routes import leads, alerts, metrics
+from src.api.routes import leads, alerts, metrics, outreach
 app.include_router(leads.router)
 app.include_router(alerts.router, prefix="/alerts")
 app.include_router(metrics.router)
+app.include_router(outreach.router)
 
 @app.get("/health")
 async def health_check():

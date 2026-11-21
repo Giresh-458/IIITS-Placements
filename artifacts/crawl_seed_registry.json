@@ -21,7 +21,7 @@
       "max_pages": 15,
       "pagination_supported": true
     },
-    "evidence": "\u2014 GRAND FINALE RESULTS 03, Oct 2026: 059: CHUBB \u2013 Campus Hiring Schedule More Updates >>> Online Portals Newly Launched Connect with alumni and apply for certificates online Alumni Portal Reconnect with the RGUKT ",
+    "evidence": "— GRAND FINALE RESULTS 03, Oct 2026: 059: CHUBB – Campus Hiring Schedule More Updates >>> Online Portals Newly Launched Connect with alumni and apply for certificates online Alumni Portal Reconnect with the RGUKT ",
     "sample_event_url": "https://hub.rgukt.ac.in/hub/tnp/register",
     "source_tree": [
       {
@@ -88,7 +88,7 @@
       "max_pages": 15,
       "pagination_supported": true
     },
-    "evidence": "er \u00a02026 Mode of Drive : Physical Post navigation Physical Campus Drive by DH Bars & Wires Private Limited  (Formerly known as D.H Experts Private Limited) for B.Tech (EEE, Mech) with Academic Cutoff 60% in B.Tech Registe",
+    "evidence": "er  2026 Mode of Drive : Physical Post navigation Physical Campus Drive by DH Bars & Wires Private Limited  (Formerly known as D.H Experts Private Limited) for B.Tech (EEE, Mech) with Academic Cutoff 60% in B.Tech Registe",
     "sample_event_url": "https://trident.ac.in/placementnotice/alok-ingots-mumbai-private-limited-hiring-for-b-tech-mech-candidates-of-2027-yop-register-before-07-10-26/",
     "source_tree": [
       {
@@ -153,7 +153,7 @@
       "max_pages": 15,
       "pagination_supported": true
     },
-    "evidence": "Campus Recruitment Drive by Emicon Advisory Services LLP \u2013 Gandhi Institute for Education and Technology | Top Engineering Colleges in Odisha Facebook X Twitter LinkedIn Inst",
+    "evidence": "Campus Recruitment Drive by Emicon Advisory Services LLP – Gandhi Institute for Education and Technology | Top Engineering Colleges in Odisha Facebook X Twitter LinkedIn Inst",
     "sample_event_url": "https://giet.edu.in/event/campus-recruitment-drive-by-emicon-advisory-services-llp/",
     "source_tree": [
       {
@@ -359,7 +359,7 @@
       "max_pages": 15,
       "pagination_supported": true
     },
-    "evidence": "From Campus to Career: Lucas TVS Campus Recruitment Drive on 01-10-2026 \u2013 AAA College of Engineering & Technology, Sivakasi Skip to content COUNSELLING CODE : 4680 APPROVALS NAAC ONLINE FEE PAYMENT ALUMNI LO",
+    "evidence": "From Campus to Career: Lucas TVS Campus Recruitment Drive on 01-10-2026 – AAA College of Engineering & Technology, Sivakasi Skip to content COUNSELLING CODE : 4680 APPROVALS NAAC ONLINE FEE PAYMENT ALUMNI LO",
     "sample_event_url": "https://aaaenggcoll.ac.in/from-campus-to-career-lucas-tvs-campus-recruitment-drive-on-01-10-2026/",
     "source_tree": [
       {
@@ -1230,5 +1230,29 @@
         "crawl_timestamp": "2026-10-04 16:16:30.308576"
       }
     ]
+  },
+  {
+    "institution": "ADGIPS",
+    "seed_url": "https://adgips.ac.in/category/placement-notice/",
+    "source_category": "P0_EVENT_INDEX_WITH_CHILD_DETAILS",
+    "seed_type": "CATEGORY",
+    "event_capability": true,
+    "recent_event_capable": true,
+    "recent_event_count": 1,
+    "most_recent_event_date": "2026-11-02",
+    "company_capable": true,
+    "role_capable": false,
+    "branch_capable": true,
+    "batch_capable": true,
+    "ctc_capable": false,
+    "contact_capable": false,
+    "access_status": "PUBLIC_STATIC_HTML",
+    "authentication_status": false,
+    "crawl_limits": {
+      "max_depth": 1,
+      "max_pages": 5,
+      "pagination_supported": false
+    },
+    "evidence": "Verified 2026-11-20: the placement-notice category lists current public drives. The Learning Routes drive (2026-11-02) states 'Eligible Courses: B.Tech (All Branches), BBA and MBA' and 'Drive Date: 4th November 2026'; no CTC is stated on that page."
   }
 ]

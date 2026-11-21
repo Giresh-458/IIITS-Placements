@@ -41,6 +41,23 @@ def test_child_url_selection_is_deterministic_and_respects_remaining_budget():
     ) == []
 
 
+def test_child_url_selection_prefers_article_links_over_navigation():
+    engine = CrawlerEngine(seeds=[])
+
+    selected = engine._select_child_urls(
+        links=[
+            ("/examination-notices", "Examination notices", False),
+            ("/placement-drive/alpha", "Campus Placement Drive", True),
+        ],
+        page_url="https://example.edu/category/placement-notice",
+        seed_url="https://example.edu/category/placement-notice",
+        scheduled_urls=set(),
+        remaining_slots=1,
+    )
+
+    assert selected == ["https://example.edu/placement-drive/alpha"]
+
+
 def _telemetry(*, successes, failed, source_stats):
     return SimpleNamespace(
         sources_attempted=successes + failed,

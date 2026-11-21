@@ -445,6 +445,9 @@ class PipelineOrchestrator:
             Path("artifacts/outreach_telemetry.json"),
             Path("artifacts/batch_8_reconciliation.md"),
             Path("artifacts/batch_8_final_validation.md"),
+            Path("artifacts/outreach_companies.json"),
+            Path("artifacts/outreach_companies.csv"),
+            Path("artifacts/outreach_review.json"),
         ]
         for output_path in output_paths:
             try:
@@ -474,6 +477,8 @@ class PipelineOrchestrator:
             Path("artifacts/outreach_contacts.json"),
             Path("artifacts/outreach_telemetry.json"),
             Path("artifacts/batch_8_final_validation.md"),
+            Path("artifacts/outreach_companies.json"),
+            Path("artifacts/outreach_review.json"),
         ]
         missing_paths = [str(path) for path in required_paths if not path.is_file()]
         if missing_paths:

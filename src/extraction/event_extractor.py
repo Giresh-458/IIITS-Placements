@@ -38,6 +38,10 @@ def extract_from_text(text: str, url: str) -> Dict[str, Any]:
         # "Besant Technologies Campus Drive". Require same-line separation so
         # a navigation label cannot be joined to the next heading.
         r'(?:^|\n)[ \t]*(?:[A-Z][^\n]{0,40}?:\s*)?([A-Z][A-Za-z0-9&.,\'() ]{2,60}?)[ \t]+(?:Campus\s+)?(?:Recruitment\s+Drive|Campus\s+Drive)\b',
+        # Titles such as "Learning Routes | Campus Placement Drive 2026" and
+        # "Infosys Campus Placement Drive — Batch 2026".
+        r'(?:^|\n)[ \t]*([A-Z][A-Za-z0-9&.,\'() -]{2,60}?)[ \t]*[|–—-][ \t]*(?:Campus\s+)?Placement\s+Drive\b',
+        r'(?:^|\n)[ \t]*([A-Z][A-Za-z0-9&.,\'() -]{2,60}?)[ \t]+Campus[ \t]+Placement[ \t]+Drive\b',
         r'(?:for the|at the)?\s*\b((?!Campus\b)[A-Z][a-zA-Z0-9\.\&\,\-]+(?:\s+[a-zA-Z0-9\.\&\,\-]+){0,4}?(?:\s+(?:Private Limited|Pvt\.? Ltd\.?|LLP|Inc\.?|Corp\.?|Services|Technologies|Technology))?)\s+(?:Campus )?Recruitment Drive',
     ]
     
@@ -234,6 +238,7 @@ _TITLE_PREFIXES = (
 )
 
 _BRANCH_ALIASES = (
+    (r"all\s+branches|any\s+branch", "ALL_BRANCHES"),
     (r"\bAI\s*&\s*DS\b|\bAI&DS\b|\bAIDS\b|artificial\s+intelligence(?:\s+and|\s*&)?\s+data\s+science\b", "AI_DS"),
     (r"\bCSE\b|computer\s+science(?:\s+and|\s*&)?\s+engineering\b|computer\s+science\b", "CSE"),
     (r"\bIT\b|information\s+technology\b", "IT"),
@@ -303,6 +308,14 @@ def _trim_company_tail(name: str) -> str:
     return value
 
 
+def _is_negative_sidebar_class(label: str) -> bool:
+    """Layout classes such as `sidebar-none` mean no sidebar, not a sidebar."""
+    return any(
+        flag in label
+        for flag in ("sidebar-none", "no-sidebar", "sidebar-off", "sidebar-divider-off")
+    )
+
+
 def _clean_company_candidate(name: str) -> str:
     """Remove page-title decoration that is not part of the company name."""
     if not name:
@@ -358,7 +371,7 @@ def _extract_branch_list(text: str) -> tuple[list[str], str | None]:
         segments.append(narrative.group(1))
 
     labelled = re.search(
-        r"(?:Eligible\s+Branches?|Branches?|Eligible\s+Qualification|Eligible\s+Degree)\s*[:\-]?\s*"
+        r"(?:Eligible\s+Branch(?:es)?|Branch(?:es)?|Eligible\s+Courses?|Eligible\s+Qualification|Eligible\s+Degree)\s*[:\-]?\s*"
         r"([\s\S]{0,600}?)"
         r"(?=\n\s*(?:Minimum|CGPA|Eligible\s+Batch|Job\s+Location|Location|Academic|"
         r"Selection|Required|Salary|CTC|Stipend|Internship|Full[- ]Time|Duration|"
@@ -538,11 +551,6 @@ def _looks_like_event_listing(scope) -> bool:
         if heading_terms.search(text):
             event_headings.add(text.lower())
 
-    # A detail page often repeats its own title in an H1 and an H2. Deduplicate
-    # first so that repetition is not mistaken for a multi-notice archive.
-    if len(event_headings) >= 2:
-        return True
-
     event_links = set()
     for link in scope.find_all("a", href=True):
         label = link.get_text(" ", strip=True)
@@ -551,6 +559,13 @@ def _looks_like_event_listing(scope) -> bool:
             r"\b(campus|placement|notice)\b", searchable, re.IGNORECASE
         ):
             event_links.add((link.get("href", ""), label.lower()))
+
+    # A detail page often repeats its own title in an H1 and an H2. Deduplicate
+    # first so that repetition is not mistaken for a multi-notice archive.
+    # Section headings such as "Placement Drive Details" are not notices, so a
+    # listing also needs multiple event links.
+    if len(event_headings) >= 2 and len(event_links) >= 2:
+        return True
 
     # Only treat a heading-less page as a listing when it carries many
     # distinct event links (for example, a notice-board index).
@@ -602,6 +617,8 @@ def _extract_candidate_text(html: str, fallback_text: str, url: str) -> str | No
                 classes = [classes]
             identifier = str(element.get("id", ""))
             label = " ".join([identifier, *[str(item) for item in classes]]).lower()
+            if _is_negative_sidebar_class(label):
+                continue
             if any(token in label for token in chrome_tokens):
                 element.decompose()
 
@@ -669,6 +686,8 @@ def _extract_candidate_text(html: str, fallback_text: str, url: str) -> str | No
             classes = [classes]
         identifier = str(element.get("id", ""))
         label = " ".join([identifier, *[str(item) for item in classes]]).lower()
+        if _is_negative_sidebar_class(label):
+            continue
         if any(token in label for token in chrome_tokens):
             element.decompose()
 

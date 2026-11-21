@@ -121,6 +121,7 @@ def _acceptance_checks(state: dict, snapshot_lead_count: int, require_yield: boo
         else ""
     )
     normalized_contacts = _read_json("artifacts/normalized_contacts.json")
+    outreach_companies = _read_json("artifacts/outreach_companies.json")
 
     checks = []
 
@@ -178,6 +179,11 @@ def _acceptance_checks(state: dict, snapshot_lead_count: int, require_yield: boo
         and batch_8_telemetry.get("exceptions", 1) == 0,
         f"{len(consolidated)} outreach lead(s); Batch 8 exceptions = "
         f"{batch_8_telemetry.get('exceptions', 'unknown')}",
+    )
+    add(
+        "OUTREACH",
+        isinstance(outreach_companies, list),
+        f"{len(outreach_companies or [])} company(ies) meet the CSE/ECE LPA gate",
     )
     add(
         "PERSISTENCE",

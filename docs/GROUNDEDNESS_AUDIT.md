@@ -23,6 +23,7 @@ Per-source ground truth observed on the live pages:
 | RGUKT Basar | 21 accordion controls; 20 are recruitment/internship notices | 0 | 20 |
 | GIET | 5 recruitment-drive detail pages reached by the crawl | 0 | 5 |
 | GIET Archive (same institution) | 11 notice detail pages reached; 5 name a company | 0 | 5 |
+| ADGIPS | Current placement-notice feed; Learning Routes drive (2026-11-04), no CTC | 0 | 1 |
 | Trident Academy of Technology | WordPress login wall; no public notice content | 0 | 0 (honest; crawler now flags `AUTHENTICATION_REQUIRED`) |
 
 ## False positives found and fixed
@@ -84,20 +85,20 @@ Per-source ground truth observed on the live pages:
 
 ## Final measured result
 
-Latest live run: `run_d7a0f4b2769a` — `PIPELINE_ACCEPTANCE = PASS`.
+Latest live run: `run_923f623378af` — `PIPELINE_ACCEPTANCE = PASS`.
 
-- 4/5 sources produced usable pages (Trident was denied by its login wall); 58 URLs fetched
-- 57 usable pages examined
-- 42 candidates
-- 37 normalized events (5 duplicates collapsed)
-- 21 qualified leads, 16 stale rejected
-- 97 field-level evidence records
-- 21 leads persisted
-- 6 leads are `HOT_OUTREACH_LEAD`: Bondada, VassarLabs, EPAM, Aakriti,
-  EdgeForce, Innowell
-- 0 duplicate company groups across the 21 leads
+- 5/6 sources produced usable pages (Trident was denied by its login wall); 65 URLs fetched
+- 64 usable pages examined
+- 43 candidates
+- 38 normalized events (5 duplicates collapsed)
+- 20 qualified leads, 18 stale/rejected
+- 102 field-level evidence records
+- 20 leads persisted
+- 5 leads are `HOT_OUTREACH_LEAD`: Bondada, VassarLabs, EPAM, EdgeForce, Innowell
+- 0 duplicate company groups across the 20 leads
+- Strict outreach: 1 qualified company (EdgeForce, ECE, 10.0 LPA); 37 review events
 
-Test suite: `269 passed, 2 skipped, 13 deselected`.
+Test suite: `283 passed, 2 skipped, 13 deselected`.
 
 ## Remaining limitations (observed, not fixed)
 
@@ -108,12 +109,17 @@ Test suite: `269 passed, 2 skipped, 13 deselected`.
 - **Crawl budget limits older GIET drives.** The GIET index lists older drives
   (TATA Power, Magna, Sany, HL Kelmove) that the bounded crawl does not visit.
   This is a discovery-budget choice, not an extraction defect.
+- **Source coverage is the main limit.** ADGIPS is now included and verified, but
+  its current Learning Routes drive states no CTC, so it lands in the outreach
+  review list. Punjabi University's notice board needs a dedicated multi-notice
+  parser; KIT Tiptur publishes a company list without CTC; several IIT/NIT pages
+  are JS shells, recruiter instructions, statistics, or authenticated portals.
 - **Anonymous branch drives are skipped.** Notices such as
   "Campus drive for B-Tech students of batch 2026-2027" name no company, so no
   lead candidate is emitted by design.
 - **15 leads remain `UNKNOWN` temporally.** Their detail pages do not state a
   drive date; some dates exist only on the index page. No date is fabricated.
-- **No verified recruitment phone in this run.** 25 raw phone candidates were
+- **No verified recruitment phone in this run.** 18 raw phone candidates were
   found; all were official switchboards, sales lines, or pages without a
   recruitment-specific role. Verified-contact recall remains dependent on
   finding an explicit HR/campus-recruitment contact.

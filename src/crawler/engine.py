@@ -127,12 +127,20 @@ class CrawlerEngine:
         blocked_segments = {"login", "logout", "log-in", "log-out", "signin", "sign-in", "admin"}
         selected = []
 
+        parsed_links = []
         for link in links:
             if isinstance(link, tuple):
-                href, anchor_text = link
+                if len(link) >= 3:
+                    href, anchor_text, in_content = link[0], link[1], bool(link[2])
+                else:
+                    href, anchor_text = link[0], link[1]
+                    in_content = False
             else:
-                href, anchor_text = link, ""
+                href, anchor_text, in_content = link, "", False
+            parsed_links.append((in_content, href, anchor_text))
 
+        # Follow links inside article/main content before navigation links.
+        for _, href, anchor_text in sorted(parsed_links, key=lambda item: not item[0]):
             full_url = normalize_url(urljoin(page_url, href))
             parsed = urlparse(full_url)
             if parsed.netloc != base_domain or full_url in scheduled_urls:
@@ -255,7 +263,11 @@ class CrawlerEngine:
                 scheduled_urls = self._scheduled_urls_by_source.setdefault(inst, set())
                 remaining_slots = source_max_pages - len(scheduled_urls)
                 links = [
-                    (anchor['href'], anchor.get_text(" ", strip=True))
+                    (
+                        anchor['href'],
+                        anchor.get_text(" ", strip=True),
+                        anchor.find_parent(["article", "main"]) is not None,
+                    )
                     for anchor in context.soup.find_all('a', href=True)
                 ]
                 urls_to_enqueue = self._select_child_urls(

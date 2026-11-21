@@ -103,6 +103,46 @@ async def test_lead_branch_filter_and_status_audit(temp_db):
 
 
 @pytest.mark.asyncio
+async def test_outreach_endpoints(monkeypatch, tmp_path):
+    monkeypatch.chdir(tmp_path)
+    artifacts = tmp_path / "artifacts"
+    artifacts.mkdir()
+    companies = [
+        {
+            "company": "Alpha Corp",
+            "cse_fit": True,
+            "ece_fit": False,
+            "best_ctc_lpa": 10.0,
+            "branches": ["CSE"],
+            "source_colleges": ["College A"],
+            "most_recent_drive": {"event_date": "2026-11-18", "freshness": "RECENT_15D"},
+            "contact_status": "NO_CONTACT_FOUND",
+        }
+    ]
+    (artifacts / "outreach_companies.json").write_text(
+        json.dumps(companies), encoding="utf-8"
+    )
+    (artifacts / "outreach_companies.csv").write_text(
+        "company,cse_fit\nAlpha Corp,True\n", encoding="utf-8"
+    )
+    (artifacts / "outreach_review.json").write_text("[]", encoding="utf-8")
+
+    transport = ASGITransport(app=app)
+    async with AsyncClient(transport=transport, base_url="http://test") as client:
+        response = await client.get("/outreach/companies")
+        assert response.status_code == 200
+        assert response.json()[0]["company"] == "Alpha Corp"
+
+        response = await client.get("/outreach/review")
+        assert response.status_code == 200
+        assert response.json() == []
+
+        response = await client.get("/outreach/companies/export")
+        assert response.status_code == 200
+        assert "Alpha Corp" in response.text
+
+
+@pytest.mark.asyncio
 async def test_source_health_uses_extraction_counts(monkeypatch, tmp_path):
     monkeypatch.chdir(tmp_path)
     artifacts = tmp_path / "artifacts"

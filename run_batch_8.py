@@ -2,8 +2,15 @@ import json
 import logging
 import sys
 import re
+from collections import Counter, defaultdict
 from datetime import datetime
-from collections import defaultdict
+from pathlib import Path
+
+from src.outreach.qualification import (
+    build_outreach_companies,
+    write_outreach_artifacts,
+)
+from src.config.settings import settings
 
 logging.basicConfig(level=logging.INFO, format='%(levelname)s: %(message)s')
 
@@ -109,6 +116,13 @@ def run_batch_8(
             evidence_audit = json.load(f)
     except FileNotFoundError:
         evidence_audit = []
+
+    contact_candidates_path = Path(contacts_path).parent / "contact_candidates.json"
+    try:
+        with contact_candidates_path.open("r", encoding="utf-8") as f:
+            contact_candidates = json.load(f)
+    except FileNotFoundError:
+        contact_candidates = []
         
     evidence_by_contact = {e.get("contact_id"): e for e in evidence_audit if e.get("contact_id")}
         
@@ -346,6 +360,35 @@ def run_batch_8(
         json.dump(outreach_leads, f, indent=2)
     with open(out_contacts_path, "w", encoding="utf-8") as f:
         json.dump(outreach_contacts, f, indent=2)
+
+    outreach_error = None
+    outreach_qualified = []
+    outreach_review = []
+    outreach_paths = {}
+    try:
+        outreach_qualified, outreach_review = build_outreach_companies(
+            classified_events,
+            contact_candidates=contact_candidates,
+            verified_contacts=normalized_contacts,
+            company_discovery_status=company_discovery_status,
+        )
+        outreach_paths = write_outreach_artifacts(
+            Path(out_leads_path).parent,
+            outreach_qualified,
+            outreach_review,
+        )
+    except Exception as e:
+        logging.error(f"Outreach qualification failed: {e}")
+        outreach_error = str(e)
+        telemetry["exceptions"] += 1
+        telemetry["stop_reason"] = "OUTREACH_EXCEPTION"
+
+    outreach_reason_counts = Counter(
+        reason for item in outreach_review for reason in item.get("reasons", [])
+    )
+    telemetry["outreach_qualified_companies"] = len(outreach_qualified)
+    telemetry["outreach_review_events"] = len(outreach_review)
+    telemetry["outreach_reason_counts"] = dict(outreach_reason_counts)
     # Perform final serialized output validation before writing telemetry so the
     # telemetry artifact includes any validation failure and final stop reason.
     serialized_valid, serialized_error = validate_serialized_output(events_path, out_leads_path)
@@ -384,6 +427,12 @@ PARTIAL = {telemetry['events_by_readiness']['PARTIAL']}
 REVIEW = {telemetry['events_by_readiness']['REVIEW']}
 BLOCKED = {telemetry['events_by_readiness']['BLOCKED']}
 Total Readiness = {sum(telemetry['events_by_readiness'].values())}
+
+## Outreach Goal Reconciliation
+Qualified companies = {telemetry['outreach_qualified_companies']}
+Review events = {telemetry['outreach_review_events']}
+Reason counts = {json.dumps(dict(sorted(outreach_reason_counts.items())), sort_keys=True)}
+Artifacts = {json.dumps(outreach_paths, sort_keys=True)}
 """
     with open(out_recon_path, "w", encoding="utf-8") as f:
         f.write(recon_report)
@@ -396,6 +445,9 @@ Total Readiness = {sum(telemetry['events_by_readiness'].values())}
     if sum(telemetry['events_by_priority'].values()) != telemetry['events_emitted']: is_pass = False
     if sum(telemetry['events_by_readiness'].values()) != telemetry['events_emitted']: is_pass = False
     if not serialized_valid: is_pass = False
+    if outreach_error: is_pass = False
+    if not outreach_paths or not all(Path(path).is_file() for path in outreach_paths.values()):
+        is_pass = False
     
     contact_status_sum = (sum(1 for l in outreach_leads if l['contact_status'] == 'VERIFIED_RECRUITMENT_CONTACT') +
                          telemetry['no_phone_events'] +
@@ -418,6 +470,15 @@ Execution Date: {datetime.utcnow().isoformat()}Z
 - Emitted: {telemetry['events_emitted']}
 - Exceptions: {telemetry['exceptions']}
 - Stop Reason: {telemetry['stop_reason']}
+- Outreach qualified companies: {telemetry['outreach_qualified_companies']}
+- Outreach review events: {telemetry['outreach_review_events']}
+
+## Outreach Rules
+- Home institution excluded: {settings.home_institution}
+- CSE fit: explicit CSE (or ALL_BRANCHES) and CTC >= {settings.eligibility.cse_min_lpa} LPA
+- ECE fit: explicit ECE (or ALL_BRANCHES) and CTC >= {settings.eligibility.ece_min_lpa} LPA
+- Missing CTC or branches is not assumed; it goes to outreach_review.json
+- Older drives are not discarded; freshness is reported instead
 
 ## Rules documented
 - Priority P0: HOT_OUTREACH_LEAD with valid company and target fit

@@ -10,6 +10,7 @@ def _write_supporting_artifacts(root):
         "BATCH 8 = PASS\n", encoding="utf-8"
     )
     (artifacts / "normalized_contacts.json").write_text("[]", encoding="utf-8")
+    (artifacts / "outreach_companies.json").write_text("[]", encoding="utf-8")
 
 
 def _complete_state(**overrides):

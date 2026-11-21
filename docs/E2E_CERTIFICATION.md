@@ -41,7 +41,7 @@ set API_BASE_URL=http://127.0.0.1:8000
 
 Command: `python -m pytest -q`
 
-Result: `269 passed, 2 skipped, 13 deselected` (the 13 deselections are the live integration tests).
+Result: `283 passed, 2 skipped, 13 deselected` (the 13 deselections are the live integration tests).
 
 ### Live integration suite
 
@@ -52,25 +52,26 @@ Result: `13 passed`.
 ### Orchestrated pipeline acceptance
 
 Command: `python scripts/run_pipeline.py run --require-yield`
-Run ID: `run_d7a0f4b2769a`
+Run ID: `run_923f623378af`
 Verdict: `PIPELINE_ACCEPTANCE = PASS`
 Report: `artifacts/pipeline_acceptance.md` (machine-readable copy: `artifacts/pipeline_acceptance.json`)
 
 | Stage | Result | Evidence from the run |
 |---|---|---|
-| Discovery | PASS | 5 crawlable sources selected from `artifacts/crawl_seed_registry.json` |
-| Crawling | PASS | 4/5 sources produced pages; 58 URLs fetched; Trident denied by its login wall |
-| Extraction | PASS | 57 usable pages examined; 42 candidates found |
-| Normalization | PASS | 37 normalized events from 42 candidates; 5 duplicates collapsed |
-| Qualification | PASS | 21 qualified, 16 rejected |
-| Evidence | PASS | 97 evidence records; 0 events without evidence |
+| Discovery | PASS | 6 crawlable sources selected from `artifacts/crawl_seed_registry.json` |
+| Crawling | PASS | 5/6 sources produced pages; 65 URLs fetched; Trident denied by its login wall |
+| Extraction | PASS | 64 usable pages examined; 43 candidates found |
+| Normalization | PASS | 38 normalized events from 43 candidates; 5 duplicates collapsed |
+| Qualification | PASS | 20 qualified, 18 rejected |
+| Evidence | PASS | 102 evidence records; 0 events without evidence |
 | Contact Intelligence | PASS | Batch 7 output present (0 verified contacts) |
-| Consolidation | PASS | 21 outreach leads; Batch 8 exceptions = 0 |
-| Persistence | PASS | Snapshot `snap_20261120201947_dff789f2` persisted 21 leads matching 21 consolidated leads |
+| Consolidation | PASS | 20 outreach leads; Batch 8 exceptions = 0 |
+| Outreach | PASS | 1 company (EdgeForce) meets the CSE/ECE LPA gate |
+| Persistence | PASS | Snapshot `snap_20261121063636_b2dc59c9` persisted 20 leads matching 20 consolidated leads |
 | State | PASS | `terminal_status=SUCCESS`, 0 errors |
-| Yield | PASS | 42 candidates, 21 leads, 21 persisted leads |
+| Yield | PASS | 43 candidates, 20 leads, 20 persisted leads |
 
-Run duration: 231.83 seconds. Persistence counters for this run: `inserts=0`, `updates=21`, `unchanged=0`
+Run duration: 250.96 seconds. Persistence counters for this run: `inserts=0`, `updates=20`, `unchanged=0`
 (the leads were already present from the preceding run and were updated under the new snapshot).
 
 The crawl now records Trident's login form as `AUTHENTICATION_REQUIRED` instead of reporting it as a
@@ -91,7 +92,9 @@ in [`docs/GROUNDEDNESS_AUDIT.md`](GROUNDEDNESS_AUDIT.md).
 
 - `GET /health` → `{"status": "ok"}`
 - `GET /health/db` → `{"status": "ok"}`
-- `GET /leads/stats/summary` → `{"total_leads": 21, "by_priority": {"P3": 15, "P2": 6}, "by_contact_status": {"CONTACT_DISCOVERY_INCOMPLETE": 11, "NO_VERIFIED_PUBLIC_RECRUITMENT_PHONE": 10}, "by_operational_status": {"NEW": 21}}`
+- `GET /leads/stats/summary` → `{"total_leads": 20, "by_priority": {"P3": 15, "P2": 5}, "by_contact_status": {"CONTACT_DISCOVERY_INCOMPLETE": 10, "NO_VERIFIED_PUBLIC_RECRUITMENT_PHONE": 10}, "by_operational_status": {"NEW": 20}}`
+- `GET /outreach/companies` → 1 qualified company (EdgeForce, ECE, 10.0 LPA)
+- `GET /outreach/review` → 37 review events
 
 ## Certification scope and caveats
 

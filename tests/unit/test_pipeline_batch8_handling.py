@@ -22,6 +22,8 @@ def _write_valid_batch8_outputs(root: Path):
     (artifacts / "batch_8_final_validation.md").write_text(
         "# Batch 8 Final Validation\n\nBATCH 8 = PASS\n", encoding="utf-8"
     )
+    (artifacts / "outreach_companies.json").write_text("[]", encoding="utf-8")
+    (artifacts / "outreach_review.json").write_text("[]", encoding="utf-8")
 
 
 @pytest.mark.asyncio

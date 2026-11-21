@@ -7,15 +7,17 @@ and `docker compose config`. Every item below was reproduced before the fix or v
 
 ## Verification summary
 
-- Test suite: `269 passed, 2 skipped, 13 deselected`
-- Live pipeline: `run_d7a0f4b2769a` → `PIPELINE_ACCEPTANCE = PASS`
-  - 4/5 sources produced usable pages; 58 URLs fetched; 57 usable pages
-  - 42 candidates → 37 normalized events (5 duplicates) → 21 leads → 21 persisted
-  - 97 evidence records; 0 errors; Trident reported as `AUTHENTICATION_REQUIRED`
+- Test suite: `283 passed, 2 skipped, 13 deselected`
+- Live pipeline: `run_923f623378af` → `PIPELINE_ACCEPTANCE = PASS`
+  - 5/6 sources produced usable pages; 65 URLs fetched; 64 usable pages
+  - 43 candidates → 38 normalized events (5 duplicates) → 20 leads → 20 persisted
+  - 102 evidence records; 0 errors; Trident reported as `AUTHENTICATION_REQUIRED`
+  - Strict outreach: 1 qualified company (EdgeForce, ECE, 10.0 LPA); 37 review events
 - Live API suite: `13 passed`
-- Live API checks: 21 leads; branch filter `AI_DS` returns 1; source health reports
+- Live API checks: 20 leads; branch filter `AI_DS` returns 1; source health reports
   RGUKT 20 events, GIET 5, GIET Archive 5, AAA 12, Trident `DEGRADED`, other
-  registry sources `NOT_CRAWLED`
+  registry sources `NOT_CRAWLED`; `/outreach/companies` returns 1 and
+  `/outreach/review` returns 37
 - Batch 9 and Batch 10: `PASS`; DB log now prints `***:***@127.0.0.1`
 - `docker compose config`: valid
 
@@ -95,6 +97,23 @@ and `docker compose config`. Every item below was reproduced before the fix or v
     run-history reading now catch specific errors; the diff write logs a warning.
 20. **Alert filtering happened after pagination construction.**
     Filters are now applied before ordering/limit/offset.
+21. **Singular `Eligible Branch:` labels were never parsed.**
+    The regex used `Branches?`, which matches "Branche(s)", not "Branch(es)".
+    Fixed to `Branch(?:es)?`. Aakriti recovered `CSE`; EdgeForce recovered `ECE`
+    and its 10 LPA package now qualifies it.
+22. **Detail pages were misclassified as listings.**
+    Section headings such as "Placement Drive Details" counted as multiple notices,
+    and the `sidebar-none` layout wrapper was deleted because it contains
+    "sidebar", removing the whole article. Listings now require multiple event
+    links, and negative sidebar layout classes are ignored. ADGIPS parses correctly.
+23. **The goal-aligned outreach workflow was missing.**
+    Added `src/outreach/qualification.py` with the strict CSE ≥ 10 / ECE ≥ 6.5 gate,
+    home-institution exclusion, missing-data review reasons, company aggregation,
+    contact routes, JSON/CSV artifacts, `GET /outreach/*`, and a dashboard tab.
+24. **ADGIPS source was added and verified.**
+    Its placement-notice category is now a P0 source. Crawler child-link selection
+    now follows article/post links before navigation links, so the current
+    Learning Routes drive is actually reached and extracted (review: no CTC).
 
 ## Remaining limitations (not code defects)
 
@@ -103,7 +122,12 @@ and `docker compose config`. Every item below was reproduced before the fix or v
 - Older GIET drives are outside the bounded crawl budget.
 - Anonymous branch-drive notices name no company and are skipped by design.
 - 15 leads remain temporally `UNKNOWN` because their pages state no drive date.
-- No verified recruitment phone was found; all 25 raw candidates were
-  switchboards, sales lines, or lacked a recruitment-specific role.
+- Only 1 company currently clears the strict CSE/ECE LPA gate (EdgeForce, ECE,
+  10 LPA). The main limit is source coverage plus missing CTC data: 30 review events
+  have no CTC and 15 have no branches.
+- EdgeForce has no verified contact route (`NO_SEARCH_RESULTS`); 18 raw phone
+  candidates, 0 verified.
+- ADGIPS' current drive states no CTC, so it is review-only. Punjabi University
+  needs a dedicated multi-notice parser; KIT publishes no CTC.
 - Docker image build was not executed because the Docker daemon is unavailable in
   this environment; `docker compose config` validation passed.

@@ -23,6 +23,7 @@ The Placement Intelligence Agent automates:
 - **Persistence & Auditing**: PostgreSQL relational backend via SQLAlchemy (asyncpg) with Alembic schema versioning, source-truth immutability, and append-only audit logging.
 - **REST API**: FastAPI service exposing leads, stats, health checks, alerts, and CSV exports.
 - **Analytics Dashboard**: Streamlit web dashboard (`src/dashboard/app.py`) for outreach lead exploration and source telemetry.
+- **Goal-aligned outreach list**: companies from other colleges that meet CSE/ECE package cutoffs, with missing data kept in a review list instead of being assumed.
 
 ## 3. Technology Stack
 
@@ -130,6 +131,21 @@ python scripts/run_pipeline.py run --require-yield
 
 The standalone scripts remain supported for stage-level debugging. A successful standalone script or a single orchestrator unit test is not, by itself, end-to-end certification. A detailed code-level inventory is maintained in [`docs/repository_map.md`](docs/repository_map.md), and the live certification record is in [`docs/E2E_CERTIFICATION.md`](docs/E2E_CERTIFICATION.md).
 
+### Outreach company list
+
+Batch 8 also writes the goal-aligned company list:
+
+- `artifacts/outreach_companies.json` / `.csv` — companies from other colleges that
+  meet `CSE_MIN_LPA` (default 10.0) or `ECE_MIN_LPA` (default 6.5), grouped across
+  colleges with drives, CTC, branches, freshness, and contact routes.
+- `artifacts/outreach_review.json` — events that do not qualify, with reasons such
+  as missing CTC, missing branches, or below-threshold packages.
+
+Missing values are never assumed. API endpoints are `GET /outreach/companies`,
+`GET /outreach/review`, and `GET /outreach/companies/export`; the dashboard has an
+**Outreach Companies** tab. See [`docs/OUTREACH_WORKFLOW.md`](docs/OUTREACH_WORKFLOW.md).
+
+
 ### Standalone script inventory
 
 | Purpose | Entry point | Main output or behavior |
@@ -194,3 +210,7 @@ python -m pytest tests/live_integration -m "live_integration"
 - **Execution paths are still separate**: the standalone scripts and the orchestrated path both work, but they have not been accepted as equivalent. The orchestrated path is now runnable via `scripts/run_pipeline.py run` and reports stage-level acceptance; the standalone scripts remain for stage-level debugging.
 - **Live infrastructure dependency**: live integration tests require configured services; their actual results must be collected from the environment in which they run.
 - **Pipeline acceptance is stage-based**: use the `PIPELINE_ACCEPTANCE` verdict from an actual `run` execution. Unit tests alone do not constitute an end-to-end GO decision.
+- **Outreach coverage is currently thin**: only one company (EdgeForce, ECE, 10.0 LPA)
+  clears the strict gate from the current six sources; 30 review events have no CTC
+  and 15 have no branches. Expanding verified college feeds with explicit CTC data is
+  the next step.

@@ -31,6 +31,9 @@ This document records the execution paths visible in the current source tree. It
 
 `scripts/run_pipeline.py` provides `health` (database connectivity), `validate-config` (configured limits), and `run` (executes `PipelineOrchestrator.run()` and writes stage-level acceptance artifacts). The `run` command exits non-zero when any stage check fails; `--require-yield` additionally requires extracted candidates, consolidated leads, and persisted leads.
 
+Consolidation also writes the goal-aligned outreach artifacts: `artifacts/outreach_companies.json`, `artifacts/outreach_companies.csv`, and `artifacts/outreach_review.json`. These apply the strict CSE/ECE package gate and never assume missing CTC or branch data.
+
+
 ### Standalone script path
 
 The root-level scripts form a separate artifact-driven path, with separate assumptions and some overlapping outputs:
