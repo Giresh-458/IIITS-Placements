@@ -85,20 +85,20 @@ Per-source ground truth observed on the live pages:
 
 ## Final measured result
 
-Latest live run: `run_923f623378af` — `PIPELINE_ACCEPTANCE = PASS`.
+Latest live run: `run_34ac9ebc167b` — `PIPELINE_ACCEPTANCE = PASS`.
 
 - 5/6 sources produced usable pages (Trident was denied by its login wall); 65 URLs fetched
 - 64 usable pages examined
 - 43 candidates
-- 38 normalized events (5 duplicates collapsed)
-- 20 qualified leads, 18 stale/rejected
-- 102 field-level evidence records
-- 20 leads persisted
-- 5 leads are `HOT_OUTREACH_LEAD`: Bondada, VassarLabs, EPAM, EdgeForce, Innowell
-- 0 duplicate company groups across the 20 leads
-- Strict outreach: 1 qualified company (EdgeForce, ECE, 10.0 LPA); 37 review events
+- 37 normalized events (6 duplicates collapsed)
+- 15 qualified leads, 22 stale/rejected
+- 104 field-level evidence records
+- 15 leads persisted
+- 4 leads are `HOT_OUTREACH_LEAD`: Bondada, VassarLabs, EPAM, Innowell
+- 0 duplicate company groups across the 15 leads
+- Strict outreach: 0 qualified companies with the minimum-CTC rule; 37 review events
 
-Test suite: `283 passed, 2 skipped, 13 deselected`.
+Test suite: `285 passed, 2 skipped, 13 deselected`.
 
 ## Remaining limitations (observed, not fixed)
 
@@ -117,9 +117,9 @@ Test suite: `283 passed, 2 skipped, 13 deselected`.
 - **Anonymous branch drives are skipped.** Notices such as
   "Campus drive for B-Tech students of batch 2026-2027" name no company, so no
   lead candidate is emitted by design.
-- **15 leads remain `UNKNOWN` temporally.** Their detail pages do not state a
+- **11 leads remain `UNKNOWN` temporally.** Their detail pages do not state a
   drive date; some dates exist only on the index page. No date is fabricated.
-- **No verified recruitment phone in this run.** 18 raw phone candidates were
+- **No verified recruitment phone in this run.** 30 raw phone candidates were
   found; all were official switchboards, sales lines, or pages without a
   recruitment-specific role. Verified-contact recall remains dependent on
   finding an explicit HR/campus-recruitment contact.

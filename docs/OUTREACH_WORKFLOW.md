@@ -80,31 +80,33 @@ API and dashboard:
 - `GET /outreach/companies/export`
 - Streamlit tab: **Outreach Companies** (with a review expander)
 
-## Measured result — run `run_923f623378af`
+## Measured result — run `run_34ac9ebc167b`
 
 - 6 sources selected, 5 usable (Trident login wall)
 - 65 URLs fetched, 64 pages examined
-- 43 candidates → 38 normalized → 20 leads
-- 102 evidence records
-- **1 qualified company: EdgeForce — ECE, 10.0 LPA, RGUKT Basar, 9 days old**
+- 43 candidates → 37 normalized (6 duplicates) → 15 leads
+- 104 evidence records
+- **0 qualified companies** with the minimum-CTC rule
 - 37 review events:
-  - 30 `MISSING_CTC`
-  - 15 `MISSING_BRANCHES`
+  - 27 `MISSING_CTC`
+  - 13 `MISSING_BRANCHES`
   - 4 `BELOW_CSE_THRESHOLD`
-  - 4 `BELOW_ECE_THRESHOLD`
-  - 2 `BRANCH_NOT_TARGET`
+  - 6 `BELOW_ECE_THRESHOLD`
+  - 3 `BRANCH_NOT_TARGET`
 
-EdgeForce has **no verified contact route** in this run: Batch 7 recorded
-`NO_SEARCH_RESULTS` for the company, so the outreach row honestly says
-`CONTACT_DISCOVERY_INCOMPLETE` with empty contact fields.
+EdgeForce is the closest case: its RGUKT notice states `₹5.00 – ₹10.00 LPA`, so it
+is recorded as `min=5.0 / max=10.0` and correctly remains in review because the
+minimum is below the ECE 6.5 cutoff. Contact discovery produced 30 raw phone
+candidates and 0 verified contacts; contact fields are empty/nil rather than
+invented.
 
 ## What this means
 
-The strict gate is working, but the current public source set does not contain many
-drives that clear 10 LPA CSE / 6.5 LPA ECE. The bottleneck is source coverage and
-explicit CTC data, not the qualification logic. To grow the qualified list, add more
-public college notice feeds and parsers that expose CTC and branches; do not relax
-the thresholds or assume missing values.
+The strict gate is working, but the current public source set does not currently
+contain any drive whose **minimum** advertised CTC clears 10 LPA CSE / 6.5 LPA ECE.
+The bottleneck is source coverage and explicit CTC data, not the qualification logic.
+To grow the qualified list, add more public college notice feeds and parsers that
+expose CTC and branches; do not relax the thresholds or assume missing values.
 
 ## Configuration
 

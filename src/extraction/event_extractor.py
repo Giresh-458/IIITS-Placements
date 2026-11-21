@@ -120,21 +120,39 @@ def extract_from_text(text: str, url: str) -> Dict[str, Any]:
             }
             break
             
-    # CTC extraction
-    ctc_patterns = [
-        r'(?:CTC|Compensation|Salary Package|Annual Package|Annual CTC|CTC Valuation|Fixed CTC|Gross Salary|Package)\s*(?:\||:|\-)?\s*(?:INR|Rs\.?|₹)?\s*([\d\.]+\s*(?:LPA|Lakhs?|Per Annum))',
-        r'(?:INR|Rs\.?|₹)\s*([\d\.]+\s*(?:LPA|Lakhs?|Per Annum))',
-        r'([\d\.]+)\s*(?:LPA|Lakhs? Per Annum)'
+    # CTC extraction. A range must be preserved so qualification can use the
+    # minimum guaranteed package, not the upper end.
+    ctc_range_patterns = [
+        r'(?:CTC|Compensation|Salary Package|Annual Package|Annual CTC|Package)\s*(?:\||:|\-)?[\s\S]{0,80}?(?:INR|Rs\.?|₹)?\s*([\d\.]+)\s*(?:LPA|Lakhs?)?\s*(?:[-–—]|to)\s*(?:INR|Rs\.?|₹)?\s*([\d\.]+)\s*(?:LPA|Lakhs?)',
+        r'(?:INR|Rs\.?|₹)\s*([\d\.]+)\s*(?:LPA|Lakhs?)?\s*(?:[-–—]|to)\s*(?:INR|Rs\.?|₹)?\s*([\d\.]+)\s*(?:LPA|Lakhs?)',
     ]
-    for pat in ctc_patterns:
+    for pat in ctc_range_patterns:
         match = re.search(pat, text, re.IGNORECASE)
         if match:
-            extracted["ctc_candidate"] = match.group(1).strip()
+            ctc_text = f"{match.group(1)}–{match.group(2)} LPA"
+            extracted["ctc_candidate"] = ctc_text
+            extracted["ctc_range_candidate"] = ctc_text
             extracted["evidence"]["ctc"] = {
                 "text": match.group(0),
                 "method": "structural_regex"
             }
             break
+
+    ctc_patterns = [
+        r'(?:CTC|Compensation|Salary Package|Annual Package|Annual CTC|CTC Valuation|Fixed CTC|Gross Salary|Package)\s*(?:\||:|\-)?\s*(?:INR|Rs\.?|₹)?\s*([\d\.]+\s*(?:LPA|Lakhs?|Per Annum))',
+        r'(?:INR|Rs\.?|₹)\s*([\d\.]+\s*(?:LPA|Lakhs?|Per Annum))',
+        r'([\d\.]+)\s*(?:LPA|Lakhs? Per Annum)'
+    ]
+    if not extracted["ctc_candidate"]:
+        for pat in ctc_patterns:
+            match = re.search(pat, text, re.IGNORECASE)
+            if match:
+                extracted["ctc_candidate"] = match.group(1).strip()
+                extracted["evidence"]["ctc"] = {
+                    "text": match.group(0),
+                    "method": "structural_regex"
+                }
+                break
 
     # Stipend extraction
     if not extracted["ctc_candidate"]:

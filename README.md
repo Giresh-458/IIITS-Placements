@@ -210,7 +210,7 @@ python -m pytest tests/live_integration -m "live_integration"
 - **Execution paths are still separate**: the standalone scripts and the orchestrated path both work, but they have not been accepted as equivalent. The orchestrated path is now runnable via `scripts/run_pipeline.py run` and reports stage-level acceptance; the standalone scripts remain for stage-level debugging.
 - **Live infrastructure dependency**: live integration tests require configured services; their actual results must be collected from the environment in which they run.
 - **Pipeline acceptance is stage-based**: use the `PIPELINE_ACCEPTANCE` verdict from an actual `run` execution. Unit tests alone do not constitute an end-to-end GO decision.
-- **Outreach coverage is currently thin**: only one company (EdgeForce, ECE, 10.0 LPA)
-  clears the strict gate from the current six sources; 30 review events have no CTC
-  and 15 have no branches. Expanding verified college feeds with explicit CTC data is
-  the next step.
+- **Outreach coverage is currently thin**: no company clears the strict
+  minimum-CTC gate from the current six sources. EdgeForce advertises a 5–10 LPA
+  range, so its minimum is below ECE 6.5; 27 review events have no CTC and 13 have
+  no branches. Expanding verified college feeds with explicit CTC data is the next step.

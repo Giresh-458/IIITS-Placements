@@ -55,6 +55,32 @@ def _ctc(event: Dict[str, Any]) -> Optional[float]:
         return None
 
 
+def _ctc_values(event: Dict[str, Any]) -> Tuple[Optional[float], Optional[float]]:
+    """Return (minimum, maximum) advertised CTC; qualification uses the minimum."""
+    raw = str(event.get("ctc_raw") or "")
+
+    range_match = re.search(
+        r"([\d.]+)\s*(?:LPA|Lakhs?)?\s*(?:[-–—]|to)\s*"
+        r"(?:INR|Rs\.?|₹)?\s*([\d.]+)\s*(?:LPA|Lakhs?)",
+        raw,
+        re.IGNORECASE,
+    )
+    if range_match:
+        first, second = float(range_match.group(1)), float(range_match.group(2))
+        return min(first, second), max(first, second)
+
+    values = []
+    for value in re.findall(r"([\d.]+)\s*(?:LPA|Lakhs?)", raw, re.IGNORECASE):
+        try:
+            values.append(float(value))
+        except ValueError:
+            continue
+    single = _ctc(event)
+    if values:
+        return min(values), max(values)
+    return single, single
+
+
 def _event_date(event: Dict[str, Any]) -> Optional[date]:
     raw = event.get("event_date")
     if not raw:
@@ -89,7 +115,7 @@ def evaluate_event(
     as_of = as_of or date.today()
     institution = str(event.get("institution") or "")
     branches = _branches(event)
-    ctc = _ctc(event)
+    ctc_min, ctc_max = _ctc_values(event)
     role_relevance = (
         (event.get("business_classification") or {}).get("role_relevance") or "UNKNOWN"
     )
@@ -117,21 +143,21 @@ def evaluate_event(
         reasons.append("BRANCH_NOT_TARGET")
         blocking_reasons.append("BRANCH_NOT_TARGET")
 
-    if ctc is None:
+    if ctc_min is None:
         reasons.append("MISSING_CTC")
         blocking_reasons.append("MISSING_CTC")
     else:
-        if has_cse and ctc < cse_min_lpa:
+        if has_cse and ctc_min < cse_min_lpa:
             reasons.append("BELOW_CSE_THRESHOLD")
-        if has_ece and ctc < ece_min_lpa:
+        if has_ece and ctc_min < ece_min_lpa:
             reasons.append("BELOW_ECE_THRESHOLD")
 
     if role_relevance == "FALSE":
         reasons.append("NON_TECH_ROLE")
         blocking_reasons.append("NON_TECH_ROLE")
 
-    cse_fit = has_cse and ctc is not None and ctc >= cse_min_lpa
-    ece_fit = has_ece and ctc is not None and ctc >= ece_min_lpa
+    cse_fit = has_cse and ctc_min is not None and ctc_min >= cse_min_lpa
+    ece_fit = has_ece and ctc_min is not None and ctc_min >= ece_min_lpa
     qualified = not blocking_reasons and (cse_fit or ece_fit)
 
     return {
@@ -141,7 +167,9 @@ def evaluate_event(
         "role": event.get("role"),
         "role_relevance": role_relevance,
         "branches": branches,
-        "ctc_lpa": ctc,
+        "ctc_lpa": ctc_min,
+        "ctc_min_lpa": ctc_min,
+        "ctc_max_lpa": ctc_max,
         "event_date": event_day.isoformat() if event_day else None,
         "days_since_event": days_since,
         "freshness": freshness_label(days_since),
@@ -249,7 +277,9 @@ def build_outreach_companies(
             "days_since_event": evaluation["days_since_event"],
             "freshness": evaluation["freshness"],
             "role": evaluation["role"],
-            "ctc_lpa": evaluation["ctc_lpa"],
+            "ctc_lpa": evaluation["ctc_min_lpa"],
+            "ctc_min_lpa": evaluation["ctc_min_lpa"],
+            "ctc_max_lpa": evaluation["ctc_max_lpa"],
             "branches": evaluation["branches"],
             "event_url": evaluation["event_url"],
             "cse_fit": evaluation["cse_fit"],
@@ -265,7 +295,9 @@ def build_outreach_companies(
                     "days_since_event": evaluation["days_since_event"],
                     "freshness": evaluation["freshness"],
                     "role": evaluation["role"],
-                    "ctc_lpa": evaluation["ctc_lpa"],
+                    "ctc_lpa": evaluation["ctc_min_lpa"],
+                    "ctc_min_lpa": evaluation["ctc_min_lpa"],
+                    "ctc_max_lpa": evaluation["ctc_max_lpa"],
                     "branches": evaluation["branches"],
                     "cse_fit": evaluation["cse_fit"],
                     "ece_fit": evaluation["ece_fit"],
@@ -282,6 +314,7 @@ def build_outreach_companies(
                 "company": evaluation["company"],
                 "canonical_company": company_key,
                 "drives": [],
+                "ctc_min_lpa": None,
                 "ctc_max_lpa": None,
                 "branches": set(),
                 "cse_fit": False,
@@ -292,10 +325,15 @@ def build_outreach_companies(
         entry["cse_fit"] = entry["cse_fit"] or evaluation["cse_fit"]
         entry["ece_fit"] = entry["ece_fit"] or evaluation["ece_fit"]
         entry["branches"].update(evaluation["branches"])
-        if evaluation["ctc_lpa"] is not None:
+        if evaluation["ctc_min_lpa"] is not None:
+            entry["ctc_min_lpa"] = min(
+                evaluation["ctc_min_lpa"],
+                entry["ctc_min_lpa"] or evaluation["ctc_min_lpa"],
+            )
+        if evaluation["ctc_max_lpa"] is not None:
             entry["ctc_max_lpa"] = max(
-                evaluation["ctc_lpa"],
-                entry["ctc_max_lpa"] or evaluation["ctc_lpa"],
+                evaluation["ctc_max_lpa"],
+                entry["ctc_max_lpa"] or evaluation["ctc_max_lpa"],
             )
 
     qualified: List[Dict[str, Any]] = []
@@ -329,6 +367,8 @@ def build_outreach_companies(
                 "canonical_company": entry["canonical_company"],
                 "cse_fit": entry["cse_fit"],
                 "ece_fit": entry["ece_fit"],
+                "ctc_min_lpa": entry["ctc_min_lpa"],
+                "ctc_max_lpa": entry["ctc_max_lpa"],
                 "best_ctc_lpa": entry["ctc_max_lpa"],
                 "branches": sorted(entry["branches"]),
                 "most_recent_drive": best,
@@ -360,6 +400,8 @@ _CSV_FIELDS = [
     "company",
     "cse_fit",
     "ece_fit",
+    "ctc_min_lpa",
+    "ctc_max_lpa",
     "best_ctc_lpa",
     "branches",
     "source_colleges",
@@ -380,6 +422,8 @@ def _flatten_for_csv(company: Dict[str, Any]) -> Dict[str, Any]:
         "company": company.get("company"),
         "cse_fit": company.get("cse_fit"),
         "ece_fit": company.get("ece_fit"),
+        "ctc_min_lpa": company.get("ctc_min_lpa"),
+        "ctc_max_lpa": company.get("ctc_max_lpa"),
         "best_ctc_lpa": company.get("best_ctc_lpa"),
         "branches": "; ".join(company.get("branches") or []),
         "source_colleges": "; ".join(company.get("source_colleges") or []),

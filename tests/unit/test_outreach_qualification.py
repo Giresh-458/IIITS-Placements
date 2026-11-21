@@ -17,12 +17,14 @@ def _event(
     event_date="2026-11-18",
     role="Software Engineer",
     role_relevance="TRUE",
+    ctc_raw=None,
 ):
     return {
         "company_name": company,
         "institution": institution,
         "eligible_branches": branches if branches is not None else ["CSE"],
         "ctc": ctc,
+        "ctc_raw": ctc_raw if ctc_raw is not None else (f"{ctc} LPA" if ctc is not None else None),
         "event_date": event_date,
         "role": role,
         "event_url": f"https://{institution.lower().replace(' ', '')}.example/drive",
@@ -55,6 +57,31 @@ def test_ece_can_qualify_even_when_cse_package_is_below_cutoff():
     assert result["qualified"] is True
     assert result["cse_fit"] is False
     assert result["ece_fit"] is True
+
+
+def test_ctc_range_qualifies_on_minimum_and_reports_maximum():
+    below = _evaluate(
+        _event(
+            branches=["ECE"],
+            ctc=5.0,
+            ctc_raw="₹5.00 – ₹10.00 LPA",
+        )
+    )
+    assert below["qualified"] is False
+    assert below["ctc_min_lpa"] == 5.0
+    assert below["ctc_max_lpa"] == 10.0
+    assert "BELOW_ECE_THRESHOLD" in below["reasons"]
+
+    above = _evaluate(
+        _event(
+            branches=["CSE"],
+            ctc=10.0,
+            ctc_raw="₹10.00 – ₹16.00 LPA",
+        )
+    )
+    assert above["qualified"] is True
+    assert above["ctc_min_lpa"] == 10.0
+    assert above["ctc_max_lpa"] == 16.0
 
 
 def test_missing_ctc_or_branches_is_review_not_assumed():

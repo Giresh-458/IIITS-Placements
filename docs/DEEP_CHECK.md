@@ -7,16 +7,16 @@ and `docker compose config`. Every item below was reproduced before the fix or v
 
 ## Verification summary
 
-- Test suite: `283 passed, 2 skipped, 13 deselected`
-- Live pipeline: `run_923f623378af` → `PIPELINE_ACCEPTANCE = PASS`
+- Test suite: `285 passed, 2 skipped, 13 deselected`
+- Live pipeline: `run_34ac9ebc167b` → `PIPELINE_ACCEPTANCE = PASS`
   - 5/6 sources produced usable pages; 65 URLs fetched; 64 usable pages
-  - 43 candidates → 38 normalized events (5 duplicates) → 20 leads → 20 persisted
-  - 102 evidence records; 0 errors; Trident reported as `AUTHENTICATION_REQUIRED`
-  - Strict outreach: 1 qualified company (EdgeForce, ECE, 10.0 LPA); 37 review events
+  - 43 candidates → 37 normalized events (6 duplicates) → 15 leads → 15 persisted
+  - 104 evidence records; 0 errors; Trident reported as `AUTHENTICATION_REQUIRED`
+  - Strict outreach: 0 qualified companies with minimum-CTC rule; 37 review events
 - Live API suite: `13 passed`
-- Live API checks: 20 leads; branch filter `AI_DS` returns 1; source health reports
+- Live API checks: 15 leads; branch filter `AI_DS` returns 1; source health reports
   RGUKT 20 events, GIET 5, GIET Archive 5, AAA 12, Trident `DEGRADED`, other
-  registry sources `NOT_CRAWLED`; `/outreach/companies` returns 1 and
+  registry sources `NOT_CRAWLED`; `/outreach/companies` returns 0 and
   `/outreach/review` returns 37
 - Batch 9 and Batch 10: `PASS`; DB log now prints `***:***@127.0.0.1`
 - `docker compose config`: valid
@@ -114,6 +114,11 @@ and `docker compose config`. Every item below was reproduced before the fix or v
     Its placement-notice category is now a P0 source. Crawler child-link selection
     now follows article/post links before navigation links, so the current
     Learning Routes drive is actually reached and extracted (review: no CTC).
+25. **CTC ranges were qualified on the upper end.**
+    `₹5.00 – ₹10.00 LPA` was collapsed to `10.0 LPA`, which made EdgeForce look
+    eligible for ECE. Ranges are now preserved, qualification uses the minimum, and
+    the maximum is reported separately (`ctc_min_lpa` / `ctc_max_lpa`). EdgeForce
+    is correctly in review (`min=5.0`, below ECE 6.5).
 
 ## Remaining limitations (not code defects)
 
@@ -121,12 +126,12 @@ and `docker compose config`. Every item below was reproduced before the fix or v
   `AUTHENTICATION_REQUIRED` / `DEGRADED`, not as a healthy source.
 - Older GIET drives are outside the bounded crawl budget.
 - Anonymous branch-drive notices name no company and are skipped by design.
-- 15 leads remain temporally `UNKNOWN` because their pages state no drive date.
-- Only 1 company currently clears the strict CSE/ECE LPA gate (EdgeForce, ECE,
-  10 LPA). The main limit is source coverage plus missing CTC data: 30 review events
-  have no CTC and 15 have no branches.
-- EdgeForce has no verified contact route (`NO_SEARCH_RESULTS`); 18 raw phone
-  candidates, 0 verified.
+- 11 leads remain temporally `UNKNOWN` because their pages state no drive date.
+- Only 0 companies currently clear the strict minimum-CTC CSE/ECE gate. EdgeForce
+  advertises a 5–10 LPA range, so its minimum 5.0 is below ECE 6.5. The main limit
+  is source coverage plus missing CTC data: 27 review events have no CTC and 13
+  have no branches.
+- Contact routes are empty/nil: 30 raw phone candidates, 0 verified.
 - ADGIPS' current drive states no CTC, so it is review-only. Punjabi University
   needs a dedicated multi-notice parser; KIT publishes no CTC.
 - Docker image build was not executed because the Docker daemon is unavailable in

@@ -177,7 +177,8 @@ def test_singular_eligible_branch_label_is_parsed():
     result = extract_from_text(text, "https://example.edu/notice")
 
     assert result["branch_candidates"] == ["CSE"]
-    assert result["ctc_candidate"] == "5.00 LPA"
+    assert "4.00" in result["ctc_candidate"]
+    assert "5.00" in result["ctc_candidate"]
 
 
 def test_mechanical_civil_and_chemical_branches_survive_normalization():
@@ -213,3 +214,18 @@ def test_sidebar_none_layout_wrapper_does_not_delete_the_article():
     assert len(candidates) == 1
     assert candidates[0].company_name.startswith("Alpha Corp")
     assert candidates[0].eligible_branches == ["CSE"]
+
+
+def test_ctc_range_is_preserved_and_normalizes_to_the_minimum():
+    from src.normalization.compensation_normalizer import normalize_compensation
+
+    result = extract_from_text("CTC:\n₹5.00 – ₹10.00 LPA", "https://example.edu/notice")
+
+    assert "5.00" in result["ctc_candidate"]
+    assert "10.00" in result["ctc_candidate"]
+    amount, _, unit, _, _ = normalize_compensation(
+        result["ctc_candidate"], result["ctc_candidate"]
+    )
+    assert amount == 5.0
+    assert unit == "LPA"
+

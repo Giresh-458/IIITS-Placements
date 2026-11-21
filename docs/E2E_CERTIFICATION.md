@@ -41,7 +41,7 @@ set API_BASE_URL=http://127.0.0.1:8000
 
 Command: `python -m pytest -q`
 
-Result: `283 passed, 2 skipped, 13 deselected` (the 13 deselections are the live integration tests).
+Result: `285 passed, 2 skipped, 13 deselected` (the 13 deselections are the live integration tests).
 
 ### Live integration suite
 
@@ -52,7 +52,7 @@ Result: `13 passed`.
 ### Orchestrated pipeline acceptance
 
 Command: `python scripts/run_pipeline.py run --require-yield`
-Run ID: `run_923f623378af`
+Run ID: `run_34ac9ebc167b`
 Verdict: `PIPELINE_ACCEPTANCE = PASS`
 Report: `artifacts/pipeline_acceptance.md` (machine-readable copy: `artifacts/pipeline_acceptance.json`)
 
@@ -61,21 +61,24 @@ Report: `artifacts/pipeline_acceptance.md` (machine-readable copy: `artifacts/pi
 | Discovery | PASS | 6 crawlable sources selected from `artifacts/crawl_seed_registry.json` |
 | Crawling | PASS | 5/6 sources produced pages; 65 URLs fetched; Trident denied by its login wall |
 | Extraction | PASS | 64 usable pages examined; 43 candidates found |
-| Normalization | PASS | 38 normalized events from 43 candidates; 5 duplicates collapsed |
-| Qualification | PASS | 20 qualified, 18 rejected |
-| Evidence | PASS | 102 evidence records; 0 events without evidence |
+| Normalization | PASS | 37 normalized events from 43 candidates; 6 duplicates collapsed |
+| Qualification | PASS | 15 qualified, 22 rejected |
+| Evidence | PASS | 104 evidence records; 0 events without evidence |
 | Contact Intelligence | PASS | Batch 7 output present (0 verified contacts) |
-| Consolidation | PASS | 20 outreach leads; Batch 8 exceptions = 0 |
-| Outreach | PASS | 1 company (EdgeForce) meets the CSE/ECE LPA gate |
-| Persistence | PASS | Snapshot `snap_20261121063636_b2dc59c9` persisted 20 leads matching 20 consolidated leads |
+| Consolidation | PASS | 15 outreach leads; Batch 8 exceptions = 0 |
+| Outreach | PASS | 0 companies meet the CSE/ECE minimum-LPA gate; 37 review events |
+| Persistence | PASS | Snapshot `snap_20261121083559_97b38702` persisted 15 leads matching 15 consolidated leads |
 | State | PASS | `terminal_status=SUCCESS`, 0 errors |
-| Yield | PASS | 43 candidates, 20 leads, 20 persisted leads |
+| Yield | PASS | 43 candidates, 15 leads, 15 persisted leads |
 
-Run duration: 250.96 seconds. Persistence counters for this run: `inserts=0`, `updates=20`, `unchanged=0`
+Run duration: 274.78 seconds. Persistence counters for this run: `inserts=0`, `updates=15`, `unchanged=0`
 (the leads were already present from the preceding run and were updated under the new snapshot).
 
+CTC ranges are qualified on their **minimum**. EdgeForce's page states `₹5.00 – ₹10.00 LPA`, so it
+is recorded as `min=5.0 / max=10.0` and appears in the review list as below the ECE 6.5 cutoff.
+
 The crawl now records Trident's login form as `AUTHENTICATION_REQUIRED` instead of reporting it as a
-healthy source; the pipeline accepts the run with the explicit warning that 1 of 5 sources produced no
+healthy source; the pipeline accepts the run with the explicit warning that 1 of 6 sources produced no
 usable page.
 
 The page-level comparison, false positives, false negatives, and remaining limitations are recorded
@@ -92,8 +95,8 @@ in [`docs/GROUNDEDNESS_AUDIT.md`](GROUNDEDNESS_AUDIT.md).
 
 - `GET /health` → `{"status": "ok"}`
 - `GET /health/db` → `{"status": "ok"}`
-- `GET /leads/stats/summary` → `{"total_leads": 20, "by_priority": {"P3": 15, "P2": 5}, "by_contact_status": {"CONTACT_DISCOVERY_INCOMPLETE": 10, "NO_VERIFIED_PUBLIC_RECRUITMENT_PHONE": 10}, "by_operational_status": {"NEW": 20}}`
-- `GET /outreach/companies` → 1 qualified company (EdgeForce, ECE, 10.0 LPA)
+- `GET /leads/stats/summary` → `{"total_leads": 15, "by_priority": {"P3": 11, "P2": 4}, "by_contact_status": {"CONTACT_DISCOVERY_INCOMPLETE": 8, "NO_VERIFIED_PUBLIC_RECRUITMENT_PHONE": 7}, "by_operational_status": {"NEW": 15}}`
+- `GET /outreach/companies` → `[]` (no company clears the minimum-LPA gate)
 - `GET /outreach/review` → 37 review events
 
 ## Certification scope and caveats
