@@ -228,4 +228,3 @@ def test_ctc_range_is_preserved_and_normalizes_to_the_minimum():
     )
     assert amount == 5.0
     assert unit == "LPA"
-
