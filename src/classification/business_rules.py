@@ -1,5 +1,6 @@
 from typing import Dict, Any, List
 from src.models.domain import NormalizedHiringEvent
+from src.config.settings import settings
 from datetime import datetime
 import dataclasses
 
@@ -78,8 +79,8 @@ def classify_event(event: NormalizedHiringEvent, as_of: datetime = None) -> Busi
     if ctc is None:
         cls.package_qualification = "UNKNOWN"
     else:
-        qualified_cse = has_cse and ctc >= 10.0
-        qualified_ece = has_ece and ctc >= 6.5
+        qualified_cse = has_cse and ctc >= settings.eligibility.cse_min_lpa
+        qualified_ece = has_ece and ctc >= settings.eligibility.ece_min_lpa
         
         if not branches:
             cls.package_qualification = "UNKNOWN"
@@ -115,7 +116,7 @@ def classify_event(event: NormalizedHiringEvent, as_of: datetime = None) -> Busi
         elif delta == 0:
             cls.currentness = "ONGOING"
             cls.temporal_status = "ACTIVE_OPPORTUNITY"
-        elif 0 < delta <= 15:
+        elif 0 < delta <= settings.eligibility.recent_event_days_window:
             cls.currentness = "COMPLETED_RECENT"
             cls.temporal_status = "HOT_OUTREACH_LEAD"
         else:

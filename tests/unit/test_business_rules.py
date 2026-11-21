@@ -172,3 +172,40 @@ def test_default_as_of_uses_current_date_for_temporal_classification(monkeypatch
     assert result.temporal_status == "HOT_OUTREACH_LEAD"
     # Missing role, branch/batch, and CTC data should keep the record in review.
     assert result.target_fit == "REVIEW"
+
+
+def test_thresholds_and_freshness_window_come_from_settings(monkeypatch):
+    from src.config.settings import settings
+
+    monkeypatch.setattr(settings.eligibility, "cse_min_lpa", 5.0)
+    monkeypatch.setattr(settings.eligibility, "ece_min_lpa", 3.0)
+    monkeypatch.setattr(settings.eligibility, "recent_event_days_window", 30)
+
+    cse_event = NormalizedHiringEvent(
+        event_id="cse",
+        institution="A",
+        eligible_branches=["CSE"],
+        ctc=6.0,
+        role_family="SOFTWARE_ENGINEERING",
+        graduation_year=2026,
+    )
+    assert classify_event(cse_event).package_qualification == "QUALIFIED_CSE"
+
+    ece_event = NormalizedHiringEvent(
+        event_id="ece",
+        institution="A",
+        eligible_branches=["ECE"],
+        ctc=4.0,
+        role_family="SOFTWARE_ENGINEERING",
+        graduation_year=2026,
+    )
+    assert classify_event(ece_event).package_qualification == "QUALIFIED_ECE"
+
+    old_event = NormalizedHiringEvent(
+        event_id="window",
+        institution="A",
+        event_date="2026-10-05",
+    )
+    result = classify_event(old_event, as_of=datetime(2026, 10, 25))
+    assert result.temporal_status == "HOT_OUTREACH_LEAD"
+
