@@ -228,3 +228,29 @@ def test_ctc_range_is_preserved_and_normalizes_to_the_minimum():
     )
     assert amount == 5.0
     assert unit == "LPA"
+
+
+def test_prose_word_branches_does_not_hide_the_labeled_branch_list():
+    text = (
+        "Interested and eligible students from the ECE and EEE branches are advised "
+        "to review the details carefully.\n"
+        "• Eligible Branches: ECE and EEE\n"
+        "• Eligible Batch: 2027 graduating batch only\n"
+        "• Potential PPO: Yes, with a stated CTC of ₹3.00 LPA."
+    )
+
+    result = extract_from_text(text, "https://example.edu/notice")
+
+    assert {"ECE", "EEE"} <= set(result["branch_candidates"])
+
+
+def test_all_branches_phrase_is_still_recognized_without_a_colon():
+    text = (
+        "Learning Routes Campus Placement Drive – B.Tech(All Branches), "
+        "BBA & MBA - 2027 Batch"
+    )
+
+    result = extract_from_text(text, "https://example.edu/notice")
+
+    assert "ALL_BRANCHES" in result["branch_candidates"]
+    assert "MBA" in result["branch_candidates"]

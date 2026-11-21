@@ -388,8 +388,15 @@ def _extract_branch_list(text: str) -> tuple[list[str], str | None]:
     if narrative:
         segments.append(narrative.group(1))
 
+    all_branches = re.search(
+        r"\b(?:all|any)\s+branches?\b[^\n]{0,160}", text, re.IGNORECASE
+    )
+    if all_branches:
+        segments.append(all_branches.group(0))
+        raw_label = raw_label or all_branches.group(0).strip()
+
     labelled = re.search(
-        r"(?:Eligible\s+Branch(?:es)?|Branch(?:es)?|Eligible\s+Courses?|Eligible\s+Qualification|Eligible\s+Degree)\s*[:\-]?\s*"
+        r"(?:Eligible\s+Branch(?:es)?|Branches?|Eligible\s+Courses?|Eligible\s+Qualification|Eligible\s+Degree)\s*[:\-]\s*"
         r"([\s\S]{0,600}?)"
         r"(?=\n\s*(?:Minimum|CGPA|Eligible\s+Batch|Job\s+Location|Location|Academic|"
         r"Selection|Required|Salary|CTC|Stipend|Internship|Full[- ]Time|Duration|"

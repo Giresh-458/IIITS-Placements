@@ -19,6 +19,8 @@ class DatabaseManager:
         self.session_maker = None
 
     async def connect(self):
+        if self.engine is not None:
+            return
         safe_url = re.sub(r"://[^@/]+@", "://***:***@", self.db_url)
         logging.info(f"Connecting to DB: {safe_url}")
         # Need to fix sqlite url if testing
@@ -32,6 +34,8 @@ class DatabaseManager:
     async def disconnect(self):
         if self.engine:
             await self.engine.dispose()
+            self.engine = None
+            self.session_maker = None
 
     async def check_health(self) -> bool:
         if not self.engine:

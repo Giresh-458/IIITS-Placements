@@ -10,7 +10,8 @@ import io
 client = TestClient(app)
 
 @pytest.fixture(autouse=True)
-async def setup_db():
+async def setup_db(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
     await db_manager.connect()
     async with db_manager.engine.begin() as conn:
         await conn.run_sync(Base.metadata.drop_all)
