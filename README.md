@@ -107,6 +107,9 @@ uvicorn src.app.main:app --host 0.0.0.0 --port 8000 --reload
 ```
 API endpoints documentation will be available at `http://localhost:8000/docs`.
 
+The minimal company-card UI is served at `http://localhost:8000/ui` (and `/`). It reads
+`/outreach/companies` and includes a light/dark theme toggle.
+
 ### Running the Dashboard
 ```bash
 streamlit run src/dashboard/app.py

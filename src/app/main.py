@@ -1,5 +1,7 @@
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
+from fastapi.responses import FileResponse
 from contextlib import asynccontextmanager
+from pathlib import Path
 from src.storage.database import DatabaseManager
 from src.config.settings import settings
 
@@ -38,6 +40,16 @@ async def lifespan(app: FastAPI):
     await db_manager.disconnect()
 
 app = FastAPI(title="Placement Intelligence API", version="0.1.0", lifespan=lifespan)
+
+_UI_PATH = Path(__file__).resolve().parent / "static" / "outreach.html"
+
+
+@app.get("/", include_in_schema=False)
+@app.get("/ui", include_in_schema=False)
+async def outreach_ui():
+    if not _UI_PATH.is_file():
+        raise HTTPException(status_code=404, detail="Outreach UI not found")
+    return FileResponse(_UI_PATH, media_type="text/html")
 
 from src.api.routes import leads, alerts, metrics, outreach
 app.include_router(leads.router)

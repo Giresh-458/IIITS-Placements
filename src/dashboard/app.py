@@ -130,11 +130,12 @@ def fetch_outreach_review():
 
 
 def render_outreach_companies(companies, review):
-    st.header("Outreach Companies — CSE/ECE LPA Gate")
+    st.header("Outreach Companies")
     st.caption(
-        "Companies from other colleges that meet CSE ≥ 10 LPA or ECE ≥ 6.5 LPA. "
-        "Missing CTC or branches are not assumed; they appear under review."
+        "Companies from other colleges that hire CSE or ECE students. "
+        "CTC is shown but is not used as a cutoff; missing branch data is not assumed."
     )
+    st.markdown(f"[Open the card view]({API_URL}/ui)")
 
     if companies:
         rows = []
@@ -161,11 +162,11 @@ def render_outreach_companies(companies, review):
             )
         st.dataframe(pd.DataFrame(rows), use_container_width=True)
     else:
-        st.info("No company meets the current CSE/ECE package gate.")
+        st.info("No companies found.")
 
     st.markdown(f"[Download outreach CSV]({API_URL}/outreach/companies/export)")
 
-    with st.expander("Review list (below threshold / missing data)"):
+    with st.expander("Review list (missing branch data or non-target branches)"):
         if review:
             st.dataframe(pd.DataFrame(review), use_container_width=True)
         else:
