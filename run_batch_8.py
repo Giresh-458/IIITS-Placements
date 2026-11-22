@@ -475,9 +475,9 @@ Execution Date: {datetime.utcnow().isoformat()}Z
 
 ## Outreach Rules
 - Home institution excluded: {settings.home_institution}
-- CSE fit: explicit CSE (or ALL_BRANCHES) and CTC >= {settings.eligibility.cse_min_lpa} LPA
-- ECE fit: explicit ECE (or ALL_BRANCHES) and CTC >= {settings.eligibility.ece_min_lpa} LPA
-- Missing CTC or branches is not assumed; it goes to outreach_review.json
+- CSE fit: explicit CSE (or ALL_BRANCHES); CTC is reported but not filtered
+- ECE fit: explicit ECE (or ALL_BRANCHES); CTC is reported but not filtered
+- Missing branches is not assumed; it goes to outreach_review.json
 - Older drives are not discarded; freshness is reported instead
 
 ## Rules documented

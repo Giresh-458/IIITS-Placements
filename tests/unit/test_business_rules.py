@@ -58,51 +58,34 @@ def test_hot_outreach_lead_definition():
     assert res.currentness == "UPCOMING"
     assert res.temporal_status == "ACTIVE_OPPORTUNITY"
 
-def test_package_threshold_examples():
-    # EEE + 3.52 LPA + tech role + fresher -> NOT_QUALIFIED package -> FILTERED_OUT
+def test_branch_qualification_examples():
+    # EEE + low CTC + tech role + fresher -> not a target branch -> FILTERED_OUT
     ev = NormalizedHiringEvent(event_id="0", institution="A", eligible_branches=["EEE"], ctc=3.52, role_family="SOFTWARE_ENGINEERING", graduation_year=2026)
     res = classify_event(ev)
     assert res.package_qualification == "NOT_QUALIFIED"
     assert res.target_fit == "FILTERED_OUT"
 
-    # CSE thresholds
-    # CSE + 9.99 LPA -> NOT CSE-qualified
-    ev = NormalizedHiringEvent(event_id="1", institution="A", eligible_branches=["CSE"], ctc=9.99, role_family="SOFTWARE_ENGINEERING", graduation_year=2026)
+    # CSE qualifies at any CTC, including missing CTC.
+    for idx, ctc in enumerate((9.99, 10.00, 10.01, 3.0, None), start=1):
+        ev = NormalizedHiringEvent(event_id=f"cse-{idx}", institution="A", eligible_branches=["CSE"], ctc=ctc, role_family="SOFTWARE_ENGINEERING", graduation_year=2026)
+        res = classify_event(ev)
+        assert res.package_qualification == "QUALIFIED_CSE"
+        assert res.target_fit == "QUALIFIED"
+
+    # ECE qualifies at any CTC, including missing CTC.
+    for idx, ctc in enumerate((6.49, 6.50, 6.51, 3.0, None), start=1):
+        ev = NormalizedHiringEvent(event_id=f"ece-{idx}", institution="A", eligible_branches=["ECE"], ctc=ctc, role_family="SOFTWARE_ENGINEERING", graduation_year=2026)
+        res = classify_event(ev)
+        assert res.package_qualification == "QUALIFIED_ECE"
+        assert res.target_fit == "QUALIFIED"
+
+    # CSE + ECE are both reported when both are eligible.
+    ev = NormalizedHiringEvent(event_id="both", institution="A", eligible_branches=["CSE", "ECE"], ctc=3.0, role_family="SOFTWARE_ENGINEERING", graduation_year=2026)
     res = classify_event(ev)
-    assert res.package_qualification == "NOT_QUALIFIED"
-    assert res.target_fit == "FILTERED_OUT"
-    
-    # CSE + 10.00 LPA -> CSE-qualified
-    ev = NormalizedHiringEvent(event_id="2", institution="A", eligible_branches=["CSE"], ctc=10.00, role_family="SOFTWARE_ENGINEERING", graduation_year=2026)
-    res = classify_event(ev)
-    assert res.package_qualification == "QUALIFIED_CSE"
+    assert res.package_qualification == "QUALIFIED_CSE_AND_ECE"
     assert res.target_fit == "QUALIFIED"
-    
-    # CSE + 10.01 LPA -> CSE-qualified
-    ev = NormalizedHiringEvent(event_id="3", institution="A", eligible_branches=["CSE"], ctc=10.01, role_family="SOFTWARE_ENGINEERING", graduation_year=2026)
-    res = classify_event(ev)
-    assert res.package_qualification == "QUALIFIED_CSE"
-    assert res.target_fit == "QUALIFIED"
-    
-    # ECE + 6.49 LPA -> NOT ECE-qualified
-    ev = NormalizedHiringEvent(event_id="4", institution="A", eligible_branches=["ECE"], ctc=6.49, role_family="SOFTWARE_ENGINEERING", graduation_year=2026)
-    res = classify_event(ev)
-    assert res.package_qualification == "NOT_QUALIFIED"
-    assert res.target_fit == "FILTERED_OUT"
-    
-    # ECE + 6.50 LPA -> ECE-qualified
-    ev = NormalizedHiringEvent(event_id="5", institution="A", eligible_branches=["ECE"], ctc=6.50, role_family="SOFTWARE_ENGINEERING", graduation_year=2026)
-    res = classify_event(ev)
-    assert res.package_qualification == "QUALIFIED_ECE"
-    assert res.target_fit == "QUALIFIED"
-    
-    # ECE + 6.51 LPA -> ECE-qualified
-    ev = NormalizedHiringEvent(event_id="6", institution="A", eligible_branches=["ECE"], ctc=6.51, role_family="SOFTWARE_ENGINEERING", graduation_year=2026)
-    res = classify_event(ev)
-    assert res.package_qualification == "QUALIFIED_ECE"
-    assert res.target_fit == "QUALIFIED"
-    
-    # UNKNOWN branch + high CTC -> package qualification UNKNOWN, not QUALIFIED target fit
+
+    # UNKNOWN branch -> package qualification UNKNOWN, not QUALIFIED target fit
     ev = NormalizedHiringEvent(event_id="7", institution="A", eligible_branches=[], ctc=20.0, role_family="SOFTWARE_ENGINEERING", graduation_year=2026)
     res = classify_event(ev)
     assert res.package_qualification == "UNKNOWN"
@@ -137,13 +120,13 @@ def test_adversarial_business_tests():
     assert res.currentness == "UPCOMING"
     assert res.temporal_status == "ACTIVE_OPPORTUNITY"
     
-    # low CTC + recent completed event -> NOT_QUALIFIED package but temporal is HOT
+    # low CTC + recent completed event -> branch-qualified; missing role keeps it in review
     ev = NormalizedHiringEvent(event_id="3", institution="A", ctc=3.0, eligible_branches=["CSE"], event_date="2026-09-30")
     res = classify_event(ev, as_of=datetime(2026, 10, 5))
-    assert res.package_qualification == "NOT_QUALIFIED"
+    assert res.package_qualification == "QUALIFIED_CSE"
     assert res.currentness == "COMPLETED_RECENT"
     assert res.temporal_status == "HOT_OUTREACH_LEAD"
-    assert res.target_fit == "FILTERED_OUT"
+    assert res.target_fit == "REVIEW"
 
 
 
@@ -174,32 +157,10 @@ def test_default_as_of_uses_current_date_for_temporal_classification(monkeypatch
     assert result.target_fit == "REVIEW"
 
 
-def test_thresholds_and_freshness_window_come_from_settings(monkeypatch):
+def test_freshness_window_comes_from_settings(monkeypatch):
     from src.config.settings import settings
 
-    monkeypatch.setattr(settings.eligibility, "cse_min_lpa", 5.0)
-    monkeypatch.setattr(settings.eligibility, "ece_min_lpa", 3.0)
     monkeypatch.setattr(settings.eligibility, "recent_event_days_window", 30)
-
-    cse_event = NormalizedHiringEvent(
-        event_id="cse",
-        institution="A",
-        eligible_branches=["CSE"],
-        ctc=6.0,
-        role_family="SOFTWARE_ENGINEERING",
-        graduation_year=2026,
-    )
-    assert classify_event(cse_event).package_qualification == "QUALIFIED_CSE"
-
-    ece_event = NormalizedHiringEvent(
-        event_id="ece",
-        institution="A",
-        eligible_branches=["ECE"],
-        ctc=4.0,
-        role_family="SOFTWARE_ENGINEERING",
-        graduation_year=2026,
-    )
-    assert classify_event(ece_event).package_qualification == "QUALIFIED_ECE"
 
     old_event = NormalizedHiringEvent(
         event_id="window",

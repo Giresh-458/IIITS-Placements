@@ -1,21 +1,21 @@
 # Outreach Company Workflow — Goal Alignment
 
 Goal: monitor OTHER colleges for on-campus placement drives, identify the companies
-that visited, and produce a contactable list for CSE/ECE placements at the configured
-minimum packages.
+that visited, and produce a contactable list for CSE/ECE placements. CTC is reported
+but is not used as a qualification cutoff.
 
 ## Qualification rules
 
 A company enters `outreach_companies` only when all of these are true:
 
 - It is not the home institution (`HOME_INSTITUTION`, default `IIIT Sri City`).
-- The event has an explicit CSE branch (or `ALL_BRANCHES`) and `CTC >= CSE_MIN_LPA`
-  (default 10.0), **or** an explicit ECE branch (or `ALL_BRANCHES`) and
-  `CTC >= ECE_MIN_LPA` (default 6.5).
+- The event has an explicit CSE branch (or `ALL_BRANCHES`), **or** an explicit ECE
+  branch (or `ALL_BRANCHES`).
 - The role is not a known non-technical role (`role_relevance != FALSE`).
 
-Missing CTC or missing branches are **not assumed**. They go to
-`outreach_review.json` with an explicit reason. Dates are not used as a hard
+Missing branches are **not assumed**. They go to `outreach_review.json` with an
+explicit reason. CTC is reported (minimum and maximum when the page gives a range)
+but low or missing CTC does not block a company. Dates are not used as a hard
 filter; freshness is reported instead, so older real drives remain visible.
 
 ## Sources
@@ -70,8 +70,7 @@ Each Batch 8 run writes:
   with drives, fit flags, best CTC, freshness, contacts and candidate contact routes.
 - `artifacts/outreach_companies.csv` — flat export for outreach work.
 - `artifacts/outreach_review.json` — every non-qualified event with reasons such as
-  `MISSING_CTC`, `MISSING_BRANCHES`, `BELOW_CSE_THRESHOLD`, `BELOW_ECE_THRESHOLD`,
-  `BRANCH_NOT_TARGET`, `NON_TECH_ROLE`, `HOME_INSTITUTION`.
+  `MISSING_BRANCHES`, `BRANCH_NOT_TARGET`, `NON_TECH_ROLE`, `HOME_INSTITUTION`.
 
 API and dashboard:
 
@@ -80,40 +79,33 @@ API and dashboard:
 - `GET /outreach/companies/export`
 - Streamlit tab: **Outreach Companies** (with a review expander)
 
-## Measured result — run `run_34ac9ebc167b`
+## Measured result — run `run_eff36bb7002b`
 
 - 6 sources selected, 5 usable (Trident login wall)
 - 65 URLs fetched, 64 pages examined
-- 43 candidates → 37 normalized (6 duplicates) → 15 leads
-- 104 evidence records
-- **0 qualified companies** with the minimum-CTC rule
-- 37 review events:
-  - 27 `MISSING_CTC`
+- 43 candidates → 37 normalized → 21 outreach companies
+- **21 qualified companies** on CSE/ECE branch eligibility; CTC is reported but
+  not gated
+- 16 review events:
   - 13 `MISSING_BRANCHES`
-  - 4 `BELOW_CSE_THRESHOLD`
-  - 6 `BELOW_ECE_THRESHOLD`
   - 3 `BRANCH_NOT_TARGET`
 
-EdgeForce is the closest case: its RGUKT notice states `₹5.00 – ₹10.00 LPA`, so it
-is recorded as `min=5.0 / max=10.0` and correctly remains in review because the
-minimum is below the ECE 6.5 cutoff. Contact discovery produced 30 raw phone
-candidates and 0 verified contacts; contact fields are empty/nil rather than
-invented.
+EdgeForce now qualifies on its explicit ECE branch, with the page-stated range
+`₹5.00 – ₹10.00 LPA` recorded as `min=5.0 / max=10.0`. Contact discovery produced
+30 raw phone candidates and 0 verified contacts; contact fields are empty/nil
+rather than invented.
 
 ## What this means
 
-The strict gate is working, but the current public source set does not currently
-contain any drive whose **minimum** advertised CTC clears 10 LPA CSE / 6.5 LPA ECE.
-The bottleneck is source coverage and explicit CTC data, not the qualification logic.
-To grow the qualified list, add more public college notice feeds and parsers that
-expose CTC and branches; do not relax the thresholds or assume missing values.
+The branch gate is doing the filtering; package no longer blocks a company. The
+remaining bottleneck is branch evidence: 13 events have no branch data and are
+kept in review rather than guessed. To grow the qualified list, add public college
+notice feeds and parsers that expose branches; do not assume missing values.
 
 ## Configuration
 
 ```env
 HOME_INSTITUTION=IIIT Sri City
-CSE_MIN_LPA=10.0
-ECE_MIN_LPA=6.5
 ```
 
 Run:

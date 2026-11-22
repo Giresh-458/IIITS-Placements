@@ -8,7 +8,7 @@ def db_manager():
 
 @pytest.mark.asyncio
 async def test_eligibility_boundaries(db_manager):
-    # Test boundary for CSE which should be >= 10 LPA according to rules
+    # Branch eligibility is independent of package.
     ev_low = extract_from_file('event_boundary_low.html', folder='eligibility')
     ev_high = extract_from_file('event_boundary_high.html', folder='eligibility')
     
@@ -24,11 +24,7 @@ async def test_eligibility_boundaries(db_manager):
     cls_low = classify_event(norm_low[0])
     cls_high = classify_event(norm_high[0])
     
-    # 9.99 should be rejected for CSE
-    assert cls_low.package_qualification == "NOT_QUALIFIED"
-    assert cls_low.target_fit == "FILTERED_OUT"
-    
-    # 10.0 should be qualified for CSE
+    assert cls_low.package_qualification == "QUALIFIED_CSE"
     assert cls_high.package_qualification == "QUALIFIED_CSE"
 
 @pytest.mark.asyncio

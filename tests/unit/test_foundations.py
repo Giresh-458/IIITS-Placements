@@ -9,7 +9,7 @@ from datetime import datetime
 def test_settings_load():
     settings = Settings()
     assert settings.crawl_budget.max_runtime_seconds > 0
-    assert settings.eligibility.cse_min_lpa == 10.0
+    assert settings.eligibility.recent_event_days_window > 0
 
 def test_college_model():
     college = College(name="IIIT Sri City", institution_type=InstitutionType.IIIT, is_target_profile=True)

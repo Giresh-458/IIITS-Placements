@@ -35,59 +35,44 @@ def _event(
 
 
 def _evaluate(event, home="IIIT Sri City"):
-    return evaluate_event(event, home, 10.0, 6.5, as_of=AS_OF)
+    return evaluate_event(event, home, as_of=AS_OF)
 
 
-def test_cse_requires_ten_lpa():
+def test_cse_qualifies_regardless_of_ctc():
     assert _evaluate(_event(branches=["CSE"], ctc=10.0))["qualified"] is True
-    below = _evaluate(_event(branches=["CSE"], ctc=9.99))
-    assert below["qualified"] is False
-    assert "BELOW_CSE_THRESHOLD" in below["reasons"]
+    assert _evaluate(_event(branches=["CSE"], ctc=9.99))["qualified"] is True
+    assert _evaluate(_event(branches=["CSE"], ctc=None))["qualified"] is True
 
 
-def test_ece_requires_six_point_five_lpa():
+def test_ece_qualifies_regardless_of_ctc():
     assert _evaluate(_event(branches=["ECE"], ctc=6.5))["qualified"] is True
-    below = _evaluate(_event(branches=["ECE"], ctc=6.49))
-    assert below["qualified"] is False
-    assert "BELOW_ECE_THRESHOLD" in below["reasons"]
+    assert _evaluate(_event(branches=["ECE"], ctc=6.49))["qualified"] is True
+    assert _evaluate(_event(branches=["ECE"], ctc=None))["qualified"] is True
 
 
-def test_ece_can_qualify_even_when_cse_package_is_below_cutoff():
+def test_cse_and_ece_fit_are_reported_independently_of_package():
     result = _evaluate(_event(branches=["CSE", "ECE"], ctc=8.0))
     assert result["qualified"] is True
-    assert result["cse_fit"] is False
+    assert result["cse_fit"] is True
     assert result["ece_fit"] is True
 
 
-def test_ctc_range_qualifies_on_minimum_and_reports_maximum():
-    below = _evaluate(
+def test_ctc_range_is_reported_but_does_not_block_qualification():
+    result = _evaluate(
         _event(
             branches=["ECE"],
             ctc=5.0,
             ctc_raw="₹5.00 – ₹10.00 LPA",
         )
     )
-    assert below["qualified"] is False
-    assert below["ctc_min_lpa"] == 5.0
-    assert below["ctc_max_lpa"] == 10.0
-    assert "BELOW_ECE_THRESHOLD" in below["reasons"]
-
-    above = _evaluate(
-        _event(
-            branches=["CSE"],
-            ctc=10.0,
-            ctc_raw="₹10.00 – ₹16.00 LPA",
-        )
-    )
-    assert above["qualified"] is True
-    assert above["ctc_min_lpa"] == 10.0
-    assert above["ctc_max_lpa"] == 16.0
+    assert result["qualified"] is True
+    assert result["ctc_min_lpa"] == 5.0
+    assert result["ctc_max_lpa"] == 10.0
 
 
-def test_missing_ctc_or_branches_is_review_not_assumed():
+def test_missing_ctc_is_allowed_but_missing_branches_is_review():
     missing_ctc = _evaluate(_event(branches=["CSE"], ctc=None))
-    assert missing_ctc["qualified"] is False
-    assert "MISSING_CTC" in missing_ctc["reasons"]
+    assert missing_ctc["qualified"] is True
 
     missing_branches = _evaluate(_event(branches=[], ctc=15.0))
     assert missing_branches["qualified"] is False
@@ -123,8 +108,6 @@ def test_same_company_across_colleges_is_one_outreach_row():
             ),
         ],
         home_institution="IIIT Sri City",
-        cse_min_lpa=10.0,
-        ece_min_lpa=6.5,
         as_of=AS_OF,
     )
 
@@ -164,8 +147,6 @@ def test_contacts_are_attached_from_candidates_and_verified_records():
             }
         ],
         home_institution="IIIT Sri City",
-        cse_min_lpa=10.0,
-        ece_min_lpa=6.5,
         as_of=AS_OF,
     )
 
@@ -179,8 +160,6 @@ def test_outreach_artifacts_are_written(tmp_path):
     qualified, review = build_outreach_companies(
         [_event(), _event(company="Beta Corp", branches=["CSE"], ctc=4.0)],
         home_institution="IIIT Sri City",
-        cse_min_lpa=10.0,
-        ece_min_lpa=6.5,
         as_of=AS_OF,
     )
 
@@ -191,5 +170,5 @@ def test_outreach_artifacts_are_written(tmp_path):
     assert (tmp_path / "outreach_review.json").is_file()
     csv_text = (tmp_path / "outreach_companies.csv").read_text(encoding="utf-8")
     assert "Alpha Corp" in csv_text
-    assert "Beta Corp" not in csv_text
+    assert "Beta Corp" in csv_text
     assert paths["outreach_companies_json"].endswith("outreach_companies.json")

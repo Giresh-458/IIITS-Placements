@@ -133,8 +133,6 @@ def test_validate_config_rejects_invalid_crawl_budget(monkeypatch, capsys):
     )
     eligibility = SimpleNamespace(
         recent_event_days_window=15,
-        cse_min_lpa=10.0,
-        ece_min_lpa=6.5,
     )
     monkeypatch.setattr(settings, "crawl_budget", budget)
     monkeypatch.setattr(settings, "eligibility", eligibility)

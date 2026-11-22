@@ -1,5 +1,9 @@
 # Groundedness Audit — Latest Live Run
 
+> Superseded qualification note: the CSE ≥ 10 / ECE ≥ 6.5 LPA gate was removed on
+> 2026-11-22. The audit below records the earlier run and its zero-qualifier result;
+> see `docs/OUTREACH_WORKFLOW.md` for the current branch-only result.
+
 Date: 2026-11-21
 Run: `run_7b93bee2a67d`
 Scope: the six registered sources, 65 fetched URLs, 64 examined pages, 43 candidates, 37 normalized events, 0 outreach companies.

@@ -34,8 +34,6 @@ def validate_config() -> int:
         "max_pdf_pages": budget.max_pdf_pages,
         "max_retries": budget.max_retries,
         "per_domain_delay_seconds": budget.per_domain_delay_seconds,
-        "cse_min_lpa": eligibility.cse_min_lpa,
-        "ece_min_lpa": eligibility.ece_min_lpa,
     }
 
     for name, value in positive_values.items():
@@ -183,7 +181,7 @@ def _acceptance_checks(state: dict, snapshot_lead_count: int, require_yield: boo
     add(
         "OUTREACH",
         isinstance(outreach_companies, list),
-        f"{len(outreach_companies or [])} company(ies) meet the CSE/ECE LPA gate",
+        f"{len(outreach_companies or [])} company(ies) with CSE/ECE branch eligibility",
     )
     add(
         "PERSISTENCE",

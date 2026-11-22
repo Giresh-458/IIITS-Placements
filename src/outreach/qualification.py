@@ -1,14 +1,13 @@
 """Outreach qualification for the placement-intelligence goal.
 
-The goal is to identify companies that visited OTHER colleges and that are
-contactable for CSE/ECE placements at the configured minimum packages.
+The goal is to identify companies that visited OTHER colleges and that hire
+CSE/ECE students.
 
 Rules implemented here:
 - Exclude the home institution.
 - Keep known non-technical roles out of the qualified list.
-- CSE requires an explicit CSE branch (or ALL_BRANCHES) and CTC >= CSE_MIN_LPA.
-- ECE requires an explicit ECE branch (or ALL_BRANCHES) and CTC >= ECE_MIN_LPA.
-- Missing CTC or missing branches is not assumed; it goes to the review list.
+- CSE or ECE eligibility qualifies a company; CTC is reported but not filtered.
+- Missing branches is not assumed; it goes to the review list.
 - Date is not used as a hard filter; it is reported as freshness so older but
   real drives remain visible instead of being silently discarded.
 """
@@ -56,7 +55,7 @@ def _ctc(event: Dict[str, Any]) -> Optional[float]:
 
 
 def _ctc_values(event: Dict[str, Any]) -> Tuple[Optional[float], Optional[float]]:
-    """Return (minimum, maximum) advertised CTC; qualification uses the minimum."""
+    """Return (minimum, maximum) advertised CTC for reporting only."""
     raw = str(event.get("ctc_raw") or "")
 
     range_match = re.search(
@@ -108,8 +107,6 @@ def freshness_label(days_since: Optional[int]) -> str:
 def evaluate_event(
     event: Dict[str, Any],
     home_institution: str,
-    cse_min_lpa: float,
-    ece_min_lpa: float,
     as_of: Optional[date] = None,
 ) -> Dict[str, Any]:
     as_of = as_of or date.today()
@@ -143,21 +140,12 @@ def evaluate_event(
         reasons.append("BRANCH_NOT_TARGET")
         blocking_reasons.append("BRANCH_NOT_TARGET")
 
-    if ctc_min is None:
-        reasons.append("MISSING_CTC")
-        blocking_reasons.append("MISSING_CTC")
-    else:
-        if has_cse and ctc_min < cse_min_lpa:
-            reasons.append("BELOW_CSE_THRESHOLD")
-        if has_ece and ctc_min < ece_min_lpa:
-            reasons.append("BELOW_ECE_THRESHOLD")
-
     if role_relevance == "FALSE":
         reasons.append("NON_TECH_ROLE")
         blocking_reasons.append("NON_TECH_ROLE")
 
-    cse_fit = has_cse and ctc_min is not None and ctc_min >= cse_min_lpa
-    ece_fit = has_ece and ctc_min is not None and ctc_min >= ece_min_lpa
+    cse_fit = has_cse
+    ece_fit = has_ece
     qualified = not blocking_reasons and (cse_fit or ece_fit)
 
     return {
@@ -242,21 +230,9 @@ def build_outreach_companies(
     verified_contacts: Optional[Iterable[Dict[str, Any]]] = None,
     company_discovery_status: Optional[Dict[str, str]] = None,
     home_institution: Optional[str] = None,
-    cse_min_lpa: Optional[float] = None,
-    ece_min_lpa: Optional[float] = None,
     as_of: Optional[date] = None,
 ) -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]]]:
     home_institution = home_institution if home_institution is not None else settings.home_institution
-    cse_min_lpa = (
-        cse_min_lpa
-        if cse_min_lpa is not None
-        else settings.eligibility.cse_min_lpa
-    )
-    ece_min_lpa = (
-        ece_min_lpa
-        if ece_min_lpa is not None
-        else settings.eligibility.ece_min_lpa
-    )
     company_discovery_status = company_discovery_status or {}
 
     routes_by_company, verified_by_company = _contact_indexes(
@@ -267,9 +243,7 @@ def build_outreach_companies(
     review: List[Dict[str, Any]] = []
 
     for event in events:
-        evaluation = evaluate_event(
-            event, home_institution, cse_min_lpa, ece_min_lpa, as_of
-        )
+        evaluation = evaluate_event(event, home_institution, as_of)
         company_key = evaluation["canonical_company"]
         drive = {
             "source_college": evaluation["institution"],

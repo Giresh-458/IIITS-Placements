@@ -13,8 +13,6 @@ class CrawlBudgetConfig(BaseSettings):
     browser_timeout_seconds: int = 60
 
 class EligibilityConfig(BaseSettings):
-    cse_min_lpa: float = 10.0
-    ece_min_lpa: float = 6.5
     recent_event_days_window: int = 15
 
 class Settings(BaseSettings):

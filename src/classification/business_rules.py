@@ -69,29 +69,22 @@ def classify_event(event: NormalizedHiringEvent, as_of: datetime = None) -> Busi
     else:
         cls.fresher_scope = "UNKNOWN"
 
-    # 3. Package Qualification
-    ctc = event.ctc
+    # 3. Branch Qualification (CTC is reported, never used as a filter)
     branches = [b.upper() for b in (event.eligible_branches or [])]
     
     has_cse = "CSE" in branches or "COMPUTER SCIENCE" in branches or "IT" in branches or "ALL_BRANCHES" in branches
     has_ece = "ECE" in branches or "ELECTRONICS" in branches or "ALL_BRANCHES" in branches
     
-    if ctc is None:
+    if not branches:
         cls.package_qualification = "UNKNOWN"
+    elif has_cse and has_ece:
+        cls.package_qualification = "QUALIFIED_CSE_AND_ECE"
+    elif has_cse:
+        cls.package_qualification = "QUALIFIED_CSE"
+    elif has_ece:
+        cls.package_qualification = "QUALIFIED_ECE"
     else:
-        qualified_cse = has_cse and ctc >= settings.eligibility.cse_min_lpa
-        qualified_ece = has_ece and ctc >= settings.eligibility.ece_min_lpa
-        
-        if not branches:
-            cls.package_qualification = "UNKNOWN"
-        elif qualified_cse and qualified_ece:
-            cls.package_qualification = "QUALIFIED_CSE_AND_ECE"
-        elif qualified_cse:
-            cls.package_qualification = "QUALIFIED_CSE"
-        elif qualified_ece:
-            cls.package_qualification = "QUALIFIED_ECE"
-        else:
-            cls.package_qualification = "NOT_QUALIFIED"
+        cls.package_qualification = "NOT_QUALIFIED"
 
     # 4. Currentness & Temporal Status
     edate = None
@@ -146,7 +139,7 @@ def classify_event(event: NormalizedHiringEvent, as_of: datetime = None) -> Busi
         cls.filter_reasons.append("Outside fresher batch scope")
     elif cls.package_qualification == "NOT_QUALIFIED":
         cls.target_fit = "FILTERED_OUT"
-        cls.filter_reasons.append("Does not meet CTC branch threshold")
+        cls.filter_reasons.append("Branch is not CSE/ECE")
     else:
         if cls.role_relevance == "UNKNOWN" or cls.fresher_scope == "UNKNOWN" or cls.package_qualification == "UNKNOWN":
             cls.target_fit = "REVIEW"

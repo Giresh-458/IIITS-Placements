@@ -9,6 +9,8 @@ Docker: not exercised (Docker Desktop daemon was unavailable; the native Postgre
 This record reflects an observed run on the date above. Live crawl yields vary by source; re-run the
 commands below instead of treating these counts as permanent expectations.
 
+Latest acceptance run: `run_eff36bb7002b` (2026-11-22), after removing the minimum-LPA gate.
+
 ## Reproduction
 
 ```bash
@@ -62,20 +64,20 @@ Report: `artifacts/pipeline_acceptance.md` (machine-readable copy: `artifacts/pi
 | Crawling | PASS | 5/6 sources produced pages; 65 URLs fetched; Trident denied by its login wall |
 | Extraction | PASS | 64 usable pages examined; 43 candidates found |
 | Normalization | PASS | 37 normalized events from 43 candidates; 6 duplicates collapsed |
-| Qualification | PASS | 15 qualified, 22 rejected |
+| Qualification | PASS | 21 qualified, 16 rejected |
 | Evidence | PASS | 104 evidence records; 0 events without evidence |
 | Contact Intelligence | PASS | Batch 7 output present (0 verified contacts) |
-| Consolidation | PASS | 15 outreach leads; Batch 8 exceptions = 0 |
-| Outreach | PASS | 0 companies meet the CSE/ECE minimum-LPA gate; 37 review events |
-| Persistence | PASS | Snapshot `snap_20261121083559_97b38702` persisted 15 leads matching 15 consolidated leads |
+| Consolidation | PASS | 21 outreach leads; Batch 8 exceptions = 0 |
+| Outreach | PASS | 21 companies with CSE/ECE branch eligibility; 16 review events |
+| Persistence | PASS | Snapshot `snap_20261122174619_0b36803a` persisted 21 leads matching 21 consolidated leads |
 | State | PASS | `terminal_status=SUCCESS`, 0 errors |
-| Yield | PASS | 43 candidates, 15 leads, 15 persisted leads |
+| Yield | PASS | 43 candidates, 21 leads, 21 persisted leads |
 
-Run duration: 274.78 seconds. Persistence counters for this run: `inserts=0`, `updates=15`, `unchanged=0`
+Run duration: 252.81 seconds. Persistence counters for this run: `inserts=0`, `updates=21`, `unchanged=0`
 (the leads were already present from the preceding run and were updated under the new snapshot).
 
-CTC ranges are qualified on their **minimum**. EdgeForce's page states `₹5.00 – ₹10.00 LPA`, so it
-is recorded as `min=5.0 / max=10.0` and appears in the review list as below the ECE 6.5 cutoff.
+CTC is reported but is not a qualification cutoff. EdgeForce's page states
+`₹5.00 – ₹10.00 LPA`, recorded as `min=5.0 / max=10.0`; it qualifies on its explicit ECE branch.
 
 The crawl now records Trident's login form as `AUTHENTICATION_REQUIRED` instead of reporting it as a
 healthy source; the pipeline accepts the run with the explicit warning that 1 of 6 sources produced no
@@ -95,9 +97,9 @@ in [`docs/GROUNDEDNESS_AUDIT.md`](GROUNDEDNESS_AUDIT.md).
 
 - `GET /health` → `{"status": "ok"}`
 - `GET /health/db` → `{"status": "ok"}`
-- `GET /leads/stats/summary` → `{"total_leads": 15, "by_priority": {"P3": 11, "P2": 4}, "by_contact_status": {"CONTACT_DISCOVERY_INCOMPLETE": 8, "NO_VERIFIED_PUBLIC_RECRUITMENT_PHONE": 7}, "by_operational_status": {"NEW": 15}}`
-- `GET /outreach/companies` → `[]` (no company clears the minimum-LPA gate)
-- `GET /outreach/review` → 37 review events
+- `GET /leads/stats/summary` → `{"total_leads": 21, "by_priority": {"P3": 15, "P2": 6}, "by_contact_status": {"CONTACT_DISCOVERY_INCOMPLETE": 12, "NO_VERIFIED_PUBLIC_RECRUITMENT_PHONE": 9}, "by_operational_status": {"NEW": 21}}`
+- `GET /outreach/companies` → 21 companies (CSE/ECE branch eligibility; no LPA cutoff)
+- `GET /outreach/review` → 16 review events
 
 ## Certification scope and caveats
 
