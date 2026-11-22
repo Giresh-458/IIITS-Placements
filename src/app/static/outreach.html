@@ -478,16 +478,85 @@
         CSE: "CSE",
         ECE: "ECE",
         ALL_BRANCHES: "All branches",
+        AI: "AI",
         AI_DS: "AI & DS",
+        AIML: "AIML",
+        AI_ML: "AIML",
         CYBERSECURITY: "Cybersecurity",
+        DATA_SCIENCE: "Data science",
         IT: "IT",
+        ML: "ML",
         EEE: "EEE",
+        EIE: "EIE",
+        ETC: "E&TC",
+        E_TC: "E&TC",
+        E_I: "E&I",
+        ELECTRONICS: "Electronics",
+        ELECTRICAL: "Electrical",
+        EMBEDDED: "Embedded",
+        INSTRUMENTATION: "Instrumentation",
+        TELECOMMUNICATION: "Telecommunication",
+        VLSI: "VLSI",
         MECH: "Mechanical",
         CIVIL: "Civil",
         CHEMICAL: "Chemical",
         MBA: "MBA",
         MCA: "MCA"
       };
+
+      const cseBranches = new Set([
+        "AI",
+        "AI_DS",
+        "AIDS",
+        "AIML",
+        "AI_ML",
+        "COMPUTER_ENGINEERING",
+        "COMPUTER_SCIENCE",
+        "COMPUTER_SCIENCE_ENGINEERING",
+        "CS",
+        "CSE",
+        "CSE_AI_ML",
+        "CSE_CYBER_SECURITY",
+        "CSE_DS",
+        "CYBERSECURITY",
+        "CYBER_SECURITY",
+        "DATA_SCIENCE",
+        "INFORMATION_TECHNOLOGY",
+        "IT",
+        "MACHINE_LEARNING",
+        "ML"
+      ]);
+
+      const eceBranches = new Set([
+        "E_AND_I",
+        "E_AND_TC",
+        "E_I",
+        "E_TC",
+        "EANDTC",
+        "ECE",
+        "EEE",
+        "EIE",
+        "ELECTRICAL",
+        "ELECTRICAL_AND_ELECTRONICS",
+        "ELECTRICAL_AND_ELECTRONICS_ENGINEERING",
+        "ELECTRICAL_ELECTRONICS",
+        "ELECTRONICS",
+        "ELECTRONICS_AND_COMMUNICATION",
+        "ELECTRONICS_AND_COMMUNICATION_ENGINEERING",
+        "ELECTRONICS_AND_INSTRUMENTATION",
+        "ELECTRONICS_AND_INSTRUMENTATION_ENGINEERING",
+        "ELECTRONICS_AND_TELECOMMUNICATION",
+        "ELECTRONICS_AND_TELECOMMUNICATION_ENGINEERING",
+        "ELECTRONICS_COMMUNICATION",
+        "ELECTRONICS_INSTRUMENTATION",
+        "ELECTRONICS_TELECOMMUNICATION",
+        "EMBEDDED",
+        "EMBEDDED_SYSTEMS",
+        "ETC",
+        "INSTRUMENTATION",
+        "TELECOMMUNICATION",
+        "VLSI"
+      ]);
 
       const statusLabels = {
         VERIFIED_RECRUITMENT_CONTACT: "Verified contact",
@@ -575,7 +644,7 @@
       }
 
       function formatBranch(branch) {
-        const key = text(branch).toUpperCase();
+        const key = branchCode(branch);
         if (branchLabels[key]) {
           return branchLabels[key];
         }
@@ -583,6 +652,13 @@
           .toLowerCase()
           .replace(/_/g, " ")
           .replace(/\b\w/g, (letter) => letter.toUpperCase());
+      }
+
+      function branchCode(value) {
+        return text(value)
+          .toUpperCase()
+          .replace(/[^A-Z0-9]+/g, "_")
+          .replace(/^_|_$/g, "");
       }
 
       function formatDate(value) {
@@ -663,9 +739,9 @@
         if (branches.length > 0) {
           const branchList = element("div", "branches");
           branches.forEach((branch) => {
-            const key = text(branch).toUpperCase();
+            const key = branchCode(branch);
             const tag = element("span", "tag", formatBranch(branch));
-            if (key === "CSE" || key === "ECE" || key === "ALL_BRANCHES") {
+            if (key === "ALL_BRANCHES" || cseBranches.has(key) || eceBranches.has(key)) {
               tag.classList.add("target");
             }
             branchList.appendChild(tag);

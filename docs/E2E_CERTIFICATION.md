@@ -9,7 +9,7 @@ Docker: not exercised (Docker Desktop daemon was unavailable; the native Postgre
 This record reflects an observed run on the date above. Live crawl yields vary by source; re-run the
 commands below instead of treating these counts as permanent expectations.
 
-Latest acceptance run: `run_eff36bb7002b` (2026-11-22), after removing the minimum-LPA gate.
+Latest acceptance run: `run_62d0d50094b1` (2026-11-22), after removing the minimum-LPA gate.
 
 ## Reproduction
 
@@ -69,13 +69,15 @@ Report: `artifacts/pipeline_acceptance.md` (machine-readable copy: `artifacts/pi
 | Contact Intelligence | PASS | Batch 7 output present (0 verified contacts) |
 | Consolidation | PASS | 21 outreach leads; Batch 8 exceptions = 0 |
 | Outreach | PASS | 21 companies with CSE/ECE branch eligibility; 16 review events |
-| Persistence | PASS | Snapshot `snap_20261122174619_0b36803a` persisted 21 leads matching 21 consolidated leads |
+| Persistence | PASS | Snapshot `snap_20261122191200_6a1df334` persisted 21 leads matching 21 consolidated leads |
 | State | PASS | `terminal_status=SUCCESS`, 0 errors |
 | Yield | PASS | 43 candidates, 21 leads, 21 persisted leads |
 
-Run duration: 252.81 seconds. Persistence counters for this run: `inserts=0`, `updates=21`, `unchanged=0`
+Run duration: 224.86 seconds. Persistence counters for this run: `inserts=0`, `updates=21`, `unchanged=0`
 (the leads were already present from the preceding run and were updated under the new snapshot).
 
+CSE and ECE are umbrella groups. CSE covers CSE, IT, AI&DS, AIML, cybersecurity,
+and data science; ECE covers ECE, EEE, EIE, E&TC, instrumentation, and VLSI.
 CTC is reported but is not a qualification cutoff. EdgeForce's page states
 `₹5.00 – ₹10.00 LPA`, recorded as `min=5.0 / max=10.0`; it qualifies on its explicit ECE branch.
 

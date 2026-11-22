@@ -79,8 +79,22 @@ def test_missing_ctc_is_allowed_but_missing_branches_is_review():
     assert "MISSING_BRANCHES" in missing_branches["reasons"]
 
 
+def test_cse_umbrella_branches_qualify():
+    for branch in ("IT", "AI_DS", "AIML", "CYBERSECURITY", "DATA_SCIENCE"):
+        result = _evaluate(_event(branches=[branch], ctc=None))
+        assert result["qualified"] is True, branch
+        assert result["cse_fit"] is True, branch
+
+
+def test_ece_umbrella_branches_qualify():
+    for branch in ("EEE", "EIE", "ETC", "INSTRUMENTATION", "VLSI"):
+        result = _evaluate(_event(branches=[branch], ctc=None))
+        assert result["qualified"] is True, branch
+        assert result["ece_fit"] is True, branch
+
+
 def test_non_target_branch_is_not_qualified():
-    result = _evaluate(_event(branches=["IT"], ctc=15.0))
+    result = _evaluate(_event(branches=["MECH"], ctc=15.0))
     assert result["qualified"] is False
     assert "BRANCH_NOT_TARGET" in result["reasons"]
 

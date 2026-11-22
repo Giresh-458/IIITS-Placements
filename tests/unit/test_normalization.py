@@ -70,6 +70,21 @@ def test_ai_data_science_is_not_double_counted_as_generic_ai():
     assert normalize_branch(["Artificial Intelligence and Data Science"]) == ["AI_DS"]
     assert normalize_branch(["AI_DS"]) == ["AI_DS"]
 
+
+def test_computing_and_electronics_umbrella_branches_are_normalized():
+    assert normalize_branch(["AIML"]) == ["AIML"]
+    assert normalize_branch(["AI & ML"]) == ["AIML"]
+    assert normalize_branch(["Cyber Security"]) == ["CYBERSECURITY"]
+    assert normalize_branch(["Data Science"]) == ["DATA_SCIENCE"]
+    assert normalize_branch(["E&TC"]) == ["ETC"]
+    assert normalize_branch(["E&I"]) == ["EIE"]
+    assert normalize_branch(["VLSI"]) == ["VLSI"]
+
+
+def test_specialization_aliases_do_not_duplicate_the_parent_branch():
+    assert normalize_branch(["AI_DS", "AI", "Data Science"]) == ["AI_DS"]
+    assert normalize_branch(["AIML", "AI", "ML"]) == ["AIML"]
+
 def test_compensation_normalization():
     amt, curr, unit, period, w = normalize_compensation("10 LPA", "CTC: 10 LPA")
     assert amt == 10.0

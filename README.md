@@ -17,7 +17,7 @@ The Placement Intelligence Agent automates:
 
 - **Source Discovery & Ingestion**: Bounded web crawler supporting static HTML, JavaScript rendering (Playwright), and PDF document parsing.
 - **Extraction & Normalization**: Structural regex extraction, company name sanitization, compensation parsing (LPA, stipends), and branch/role classification.
-- **Business Rules Qualification**: Freshness evaluation (15-day window) and branch eligibility (CSE/ECE). CTC is reported but no longer used as a qualification filter.
+- **Business Rules Qualification**: Freshness evaluation (15-day window) and branch-family eligibility. CSE covers computing branches (CSE, IT, AI&DS, AIML, cybersecurity, data science); ECE covers electronics branches (ECE, EEE, EIE, E&TC, instrumentation, VLSI). CTC is reported but not used as a qualification filter.
 - **Contact Intelligence & Verification**: Structured telephone extraction with country code standardization, verification state tracking, and confidence scoring.
 - **Pipeline Orchestration**: LangGraph-inspired stateful pipeline (`src/orchestration/pipeline.py`) coordinating discovery through persistence.
 - **Persistence & Auditing**: PostgreSQL relational backend via SQLAlchemy (asyncpg) with Alembic schema versioning, source-truth immutability, and append-only audit logging.

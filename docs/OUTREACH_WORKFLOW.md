@@ -9,8 +9,9 @@ but is not used as a qualification cutoff.
 A company enters `outreach_companies` only when all of these are true:
 
 - It is not the home institution (`HOME_INSTITUTION`, default `IIIT Sri City`).
-- The event has an explicit CSE branch (or `ALL_BRANCHES`), **or** an explicit ECE
-  branch (or `ALL_BRANCHES`).
+- The event has a CSE-family branch (CSE, IT, AI&DS, AIML, cybersecurity,
+  data science) or an ECE-family branch (ECE, EEE, EIE, E&TC, instrumentation,
+  VLSI), or `ALL_BRANCHES`.
 - The role is not a known non-technical role (`role_relevance != FALSE`).
 
 Missing branches are **not assumed**. They go to `outreach_review.json` with an
@@ -79,7 +80,7 @@ API and dashboard:
 - `GET /outreach/companies/export`
 - Streamlit tab: **Outreach Companies** (with a review expander)
 
-## Measured result — run `run_eff36bb7002b`
+## Measured result — run `run_62d0d50094b1`
 
 - 6 sources selected, 5 usable (Trident login wall)
 - 65 URLs fetched, 64 pages examined

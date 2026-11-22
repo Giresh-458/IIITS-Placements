@@ -1,4 +1,5 @@
 from typing import Dict, Any, List
+from src.classification.branch_groups import branch_fit
 from src.models.domain import NormalizedHiringEvent
 from src.config.settings import settings
 from datetime import datetime
@@ -71,9 +72,7 @@ def classify_event(event: NormalizedHiringEvent, as_of: datetime = None) -> Busi
 
     # 3. Branch Qualification (CTC is reported, never used as a filter)
     branches = [b.upper() for b in (event.eligible_branches or [])]
-    
-    has_cse = "CSE" in branches or "COMPUTER SCIENCE" in branches or "IT" in branches or "ALL_BRANCHES" in branches
-    has_ece = "ECE" in branches or "ELECTRONICS" in branches or "ALL_BRANCHES" in branches
+    has_cse, has_ece = branch_fit(branches)
     
     if not branches:
         cls.package_qualification = "UNKNOWN"

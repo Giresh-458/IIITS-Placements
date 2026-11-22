@@ -59,25 +59,27 @@ def test_hot_outreach_lead_definition():
     assert res.temporal_status == "ACTIVE_OPPORTUNITY"
 
 def test_branch_qualification_examples():
-    # EEE + low CTC + tech role + fresher -> not a target branch -> FILTERED_OUT
-    ev = NormalizedHiringEvent(event_id="0", institution="A", eligible_branches=["EEE"], ctc=3.52, role_family="SOFTWARE_ENGINEERING", graduation_year=2026)
+    # MECH + low CTC + tech role + fresher -> not a target branch -> FILTERED_OUT
+    ev = NormalizedHiringEvent(event_id="0", institution="A", eligible_branches=["MECH"], ctc=3.52, role_family="SOFTWARE_ENGINEERING", graduation_year=2026)
     res = classify_event(ev)
     assert res.package_qualification == "NOT_QUALIFIED"
     assert res.target_fit == "FILTERED_OUT"
 
-    # CSE qualifies at any CTC, including missing CTC.
-    for idx, ctc in enumerate((9.99, 10.00, 10.01, 3.0, None), start=1):
-        ev = NormalizedHiringEvent(event_id=f"cse-{idx}", institution="A", eligible_branches=["CSE"], ctc=ctc, role_family="SOFTWARE_ENGINEERING", graduation_year=2026)
-        res = classify_event(ev)
-        assert res.package_qualification == "QUALIFIED_CSE"
-        assert res.target_fit == "QUALIFIED"
+    # CSE is the computing umbrella.
+    for idx, branch in enumerate(("CSE", "IT", "AI_DS", "AIML", "CYBERSECURITY", "DATA_SCIENCE"), start=1):
+        for ctc in (9.99, 3.0, None):
+            ev = NormalizedHiringEvent(event_id=f"cse-{idx}-{ctc}", institution="A", eligible_branches=[branch], ctc=ctc, role_family="SOFTWARE_ENGINEERING", graduation_year=2026)
+            res = classify_event(ev)
+            assert res.package_qualification == "QUALIFIED_CSE", (branch, ctc)
+            assert res.target_fit == "QUALIFIED", (branch, ctc)
 
-    # ECE qualifies at any CTC, including missing CTC.
-    for idx, ctc in enumerate((6.49, 6.50, 6.51, 3.0, None), start=1):
-        ev = NormalizedHiringEvent(event_id=f"ece-{idx}", institution="A", eligible_branches=["ECE"], ctc=ctc, role_family="SOFTWARE_ENGINEERING", graduation_year=2026)
-        res = classify_event(ev)
-        assert res.package_qualification == "QUALIFIED_ECE"
-        assert res.target_fit == "QUALIFIED"
+    # ECE is the electronics umbrella.
+    for idx, branch in enumerate(("ECE", "EEE", "EIE", "ETC", "INSTRUMENTATION", "VLSI"), start=1):
+        for ctc in (6.49, 3.0, None):
+            ev = NormalizedHiringEvent(event_id=f"ece-{idx}-{ctc}", institution="A", eligible_branches=[branch], ctc=ctc, role_family="SOFTWARE_ENGINEERING", graduation_year=2026)
+            res = classify_event(ev)
+            assert res.package_qualification == "QUALIFIED_ECE", (branch, ctc)
+            assert res.target_fit == "QUALIFIED", (branch, ctc)
 
     # CSE + ECE are both reported when both are eligible.
     ev = NormalizedHiringEvent(event_id="both", institution="A", eligible_branches=["CSE", "ECE"], ctc=3.0, role_family="SOFTWARE_ENGINEERING", graduation_year=2026)

@@ -6,7 +6,10 @@ CSE/ECE students.
 Rules implemented here:
 - Exclude the home institution.
 - Keep known non-technical roles out of the qualified list.
-- CSE or ECE eligibility qualifies a company; CTC is reported but not filtered.
+- CSE or ECE eligibility qualifies a company; CSE includes computing branches
+  (CSE, IT, AI&DS, AIML, cybersecurity, data science) and ECE includes
+  electronics branches (ECE, EEE, EIE, E&TC, instrumentation, VLSI).
+- CTC is reported but not filtered.
 - Missing branches is not assumed; it goes to the review list.
 - Date is not used as a hard filter; it is reported as freshness so older but
   real drives remain visible instead of being silently discarded.
@@ -19,6 +22,7 @@ from datetime import date, datetime
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional, Tuple
 
+from src.classification.branch_groups import branch_fit
 from src.config.settings import settings
 
 _LEGAL_SUFFIXES = re.compile(
@@ -130,8 +134,7 @@ def evaluate_event(
         reasons.append("COMPANY_MISSING")
         blocking_reasons.append("COMPANY_MISSING")
 
-    has_cse = "CSE" in branches or "ALL_BRANCHES" in branches
-    has_ece = "ECE" in branches or "ALL_BRANCHES" in branches
+    has_cse, has_ece = branch_fit(branches)
 
     if not branches:
         reasons.append("MISSING_BRANCHES")

@@ -257,18 +257,27 @@ _TITLE_PREFIXES = (
 
 _BRANCH_ALIASES = (
     (r"all\s+branches|any\s+branch", "ALL_BRANCHES"),
-    (r"\bAI\s*&\s*DS\b|\bAI&DS\b|\bAIDS\b|artificial\s+intelligence(?:\s+and|\s*&)?\s+data\s+science\b", "AI_DS"),
-    (r"\bCSE\b|computer\s+science(?:\s+and|\s*&)?\s+engineering\b|computer\s+science\b", "CSE"),
+    (r"\bAI\s*&\s*DS\b|\bAI&DS\b|\bAIDS\b|artificial\s+intelligence(?:\s+and|\s*&)?\s*data\s+science\b", "AI_DS"),
+    (r"\bAIML\b|\bAI\s*[-_&/]?\s*ML\b|artificial\s+intelligence(?:\s+and|\s*&)?\s*machine\s+learning\b", "AIML"),
+    (r"\bCSE\b|computer\s+science(?:\s+and|\s*&)?\s*engineering\b|computer\s+science\b", "CSE"),
     (r"\bIT\b|information\s+technology\b", "IT"),
     (r"\bECE\b|electronics(?:\s+and|\s*&)?\s+communication\s+engineering\b", "ECE"),
+    (r"\bETC\b|\bE\s*&\s*TC\b|electronics(?:\s+and|\s*&)?\s+telecommunication\b", "ETC"),
+    (r"\bEIE\b|\bE\s*&\s*I\b|electronics(?:\s+and|\s*&)?\s+instrumentation\b", "EIE"),
     (r"\bEEE\b|electrical(?:\s+and|\s*&)?\s+electronics\s+engineering\b", "EEE"),
+    (r"\bDATA\s+SCIENCE\b", "DATA_SCIENCE"),
+    (r"\bINSTRUMENTATION\b", "INSTRUMENTATION"),
+    (r"\bVLSI\b", "VLSI"),
+    (r"\bML\b|machine\s+learning\b", "ML"),
     (r"\bMECH\b|mechanical\s+engineering\b", "MECH"),
     (r"civil\s+engineering\b", "CIVIL"),
     (r"cyber\s*security\b", "CYBERSECURITY"),
     (r"chemical\s+engineering\b", "CHEMICAL"),
     (r"\bMBA\b", "MBA"),
     (r"\bMCA\b", "MCA"),
+    (r"\bAI\b|artificial\s+intelligence\b", "AI"),
 )
+
 
 
 _INVALID_COMPANY_NAMES = {
@@ -413,6 +422,11 @@ def _extract_branch_list(text: str) -> tuple[list[str], str | None]:
         for pattern, code in _BRANCH_ALIASES:
             if code not in found and re.search(pattern, segment, re.IGNORECASE):
                 found.append(code)
+
+    if "AI_DS" in found:
+        found = [code for code in found if code not in {"AI", "DATA_SCIENCE"}]
+    if "AIML" in found:
+        found = [code for code in found if code not in {"AI", "ML"}]
 
     raw = raw_label or (narrative.group(1).strip() if narrative else None)
     return found, raw
