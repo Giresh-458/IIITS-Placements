@@ -12,4 +12,5 @@ def test_outreach_card_ui_is_served_at_ui_and_root():
         assert response.headers["content-type"].startswith("text/html")
         assert "Outreach companies" in response.text
         assert 'id="theme-toggle"' in response.text
+        assert 'data-filter="package"' in response.text
         assert 'fetch("/outreach/companies"' in response.text

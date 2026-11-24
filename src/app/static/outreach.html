@@ -173,6 +173,40 @@
       display: none;
     }
 
+    .filters {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin: 0 0 20px;
+    }
+
+    .filter {
+      min-height: 44px;
+      padding: 0 12px;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      background: var(--surface);
+      color: var(--muted);
+      font: inherit;
+      font-size: 0.78rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .filter:hover {
+      border-color: var(--border-strong);
+    }
+
+    .filter[aria-pressed="true"] {
+      border-color: transparent;
+      background: var(--accent-soft);
+      color: var(--accent-text);
+    }
+
+    .card[hidden] {
+      display: none;
+    }
+
     .card {
       display: flex;
       min-width: 0;
@@ -417,8 +451,8 @@
         <p class="eyebrow">Placement intelligence</p>
         <h1>Outreach companies</h1>
         <p class="intro">
-          <strong id="company-count">Loading</strong> for CSE/ECE branch eligibility,
-          including recent off-campus drives. CTC is shown, not gated.
+          <strong id="company-count">Loading</strong> for CSE/ECE branch eligibility.
+          CTC is shown, not gated.
         </p>
       </div>
       <button id="theme-toggle" class="theme-toggle" type="button" aria-label="Switch to dark theme">
@@ -434,6 +468,15 @@
     </header>
 
     <main aria-label="Outreach companies">
+      <div class="filters" id="filters" role="group" aria-label="Filter companies">
+        <button class="filter" type="button" data-filter="all" aria-pressed="true">
+          All <span id="count-all">0</span>
+        </button>
+        <button class="filter" type="button" data-filter="package" aria-pressed="false">
+          With package <span id="count-package">0</span>
+        </button>
+      </div>
+
       <div id="loading" class="state" role="status" aria-live="polite">
         Loading companies.
       </div>
@@ -473,6 +516,11 @@
       const errorState = document.getElementById("error");
       const emptyState = document.getElementById("empty");
       const retry = document.getElementById("retry");
+      const countAll = document.getElementById("count-all");
+      const countPackage = document.getElementById("count-package");
+      const filterButtons = Array.from(document.querySelectorAll("[data-filter]"));
+      let allCompanies = [];
+      let activeFilter = "all";
 
       const branchLabels = {
         CSE: "CSE",
@@ -685,6 +733,13 @@
           .replace(/\b\w/g, (letter) => letter.toUpperCase());
       }
 
+      function hasPackage(company) {
+        return (
+          asNumber(company.ctc_min_lpa ?? company.ctc_lpa) !== null ||
+          asNumber(company.ctc_max_lpa ?? company.ctc_lpa) !== null
+        );
+      }
+
       function safeUrl(value) {
         if (!value) {
           return null;
@@ -712,6 +767,7 @@
 
       function createCard(company) {
         const card = element("article", "card");
+        card.dataset.package = hasPackage(company) ? "true" : "false";
         const drives = Array.isArray(company.drives) ? company.drives.length : 0;
         const recent = company.most_recent_drive || company.drives?.[0] || {};
 
@@ -802,27 +858,58 @@
         count.textContent = "Unavailable";
       }
 
+      function applyFilter() {
+        const cards = Array.from(grid.children);
+        let visible = 0;
+        cards.forEach((card) => {
+          const hide =
+            activeFilter === "package" && card.dataset.package !== "true";
+          card.hidden = hide;
+          if (!hide) {
+            visible += 1;
+          }
+        });
+        filterButtons.forEach((button) => {
+          button.setAttribute(
+            "aria-pressed",
+            String(button.dataset.filter === activeFilter)
+          );
+        });
+        if (activeFilter === "package") {
+          count.textContent =
+            visible + (visible === 1 ? " company with package" : " companies with package");
+        } else {
+          count.textContent =
+            allCompanies.length +
+            (allCompanies.length === 1 ? " company" : " companies");
+        }
+      }
+
       function showCompanies(companies) {
         loading.hidden = true;
         errorState.hidden = true;
         grid.replaceChildren();
+        allCompanies = Array.isArray(companies) ? companies : [];
 
         if (!Array.isArray(companies) || companies.length === 0) {
           emptyState.hidden = false;
           grid.hidden = true;
+          countAll.textContent = "0";
+          countPackage.textContent = "0";
           count.textContent = "0 companies";
           return;
         }
 
         emptyState.hidden = true;
         grid.hidden = false;
+        countAll.textContent = String(companies.length);
+        countPackage.textContent = String(companies.filter(hasPackage).length);
         const fragment = document.createDocumentFragment();
         companies.forEach((company) => {
           fragment.appendChild(createCard(company));
         });
         grid.appendChild(fragment);
-        count.textContent =
-          companies.length + (companies.length === 1 ? " company" : " companies");
+        applyFilter();
       }
 
       async function load() {
@@ -849,6 +936,12 @@
       }
 
       retry.addEventListener("click", load);
+      filterButtons.forEach((button) => {
+        button.addEventListener("click", () => {
+          activeFilter = button.dataset.filter;
+          applyFilter();
+        });
+      });
       load();
     })();
   </script>
