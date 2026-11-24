@@ -7,8 +7,9 @@ from src.orchestration.state import PipelineRunState, create_initial_state
 logger = logging.getLogger(__name__)
 
 class PipelineOrchestrator:
-    def __init__(self, db_manager=None):
+    def __init__(self, db_manager=None, offcampus_collector=None):
         self.db_manager = db_manager
+        self.offcampus_collector = offcampus_collector
 
     async def _safe_execute(self, state: PipelineRunState, stage_name: str, func) -> PipelineRunState:
         state["current_stage"] = stage_name
@@ -161,6 +162,7 @@ class PipelineOrchestrator:
         return state
 
     async def _do_extraction(self, state: PipelineRunState):
+        import asyncio
         from src.extraction.event_extractor import extract_candidates_from_pages
 
         pages = state.get("crawled_pages", [])
@@ -170,12 +172,25 @@ class PipelineOrchestrator:
             )
 
         candidates = extract_candidates_from_pages(pages)
+        offcampus_candidates = []
+        offcampus_telemetry = {}
+        if self.offcampus_collector is not None:
+            try:
+                offcampus_candidates, offcampus_telemetry = await asyncio.to_thread(
+                    self.offcampus_collector
+                )
+            except Exception as exc:  # noqa: BLE001 - feed failure is non-fatal
+                state["warnings"].append(
+                    f"Off-campus feed: collection failed: {exc}"
+                )
+
         state["raw_candidates"] = [
-            candidate.model_dump(mode="json") for candidate in candidates
+            candidate.model_dump(mode="json")
+            for candidate in list(candidates) + list(offcampus_candidates)
         ]
         by_source = {}
         candidate_urls = set()
-        for candidate in candidates:
+        for candidate in list(candidates) + list(offcampus_candidates):
             by_source[candidate.institution] = by_source.get(candidate.institution, 0) + 1
             if candidate.event_url:
                 # Inline feed candidates point at an anchor within the page.
@@ -185,13 +200,17 @@ class PipelineOrchestrator:
 
         state["extraction_telemetry"] = {
             "pages_examined": len(pages),
-            "candidates_found": len(candidates),
+            "candidates_found": len(state["raw_candidates"]),
             "candidates_by_source": by_source,
             "pages_without_candidates": sum(
                 1 for page in pages if page["url"] not in candidate_urls
             ),
+            "offcampus": offcampus_telemetry,
+            "offcampus_candidates": len(offcampus_candidates),
         }
-        state["telemetry"]["extraction_candidates"] = len(candidates)
+        state["telemetry"]["extraction_candidates"] = len(state["raw_candidates"])
+        state["telemetry"]["offcampus_candidates"] = len(offcampus_candidates)
+        state["telemetry"]["offcampus_telemetry"] = offcampus_telemetry
         return state
 
     async def _do_normalization(self, state: PipelineRunState):

@@ -27,6 +27,7 @@ def validate_config() -> int:
         "request_timeout_seconds": budget.request_timeout_seconds,
         "browser_timeout_seconds": budget.browser_timeout_seconds,
         "recent_event_days_window": eligibility.recent_event_days_window,
+        "offcampus_recent_days": settings.offcampus_recent_days,
     }
     non_negative_values = {
         "max_depth": budget.max_depth,
@@ -298,7 +299,11 @@ async def run_pipeline(sources_file: str | None, require_yield: bool) -> int:
             print("DATABASE_CONNECTIVITY = FAIL")
             return 1
 
-        state = await PipelineOrchestrator(manager).run(sources=sources)
+        from src.collectors.offcampus import collect_offcampus_candidates
+
+        state = await PipelineOrchestrator(
+            manager, offcampus_collector=collect_offcampus_candidates
+        ).run(sources=sources)
 
         snapshot_lead_count = 0
         snapshot_id = state.get("snapshot_id")

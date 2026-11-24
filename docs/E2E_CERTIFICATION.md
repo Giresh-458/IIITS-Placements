@@ -9,7 +9,8 @@ Docker: not exercised (Docker Desktop daemon was unavailable; the native Postgre
 This record reflects an observed run on the date above. Live crawl yields vary by source; re-run the
 commands below instead of treating these counts as permanent expectations.
 
-Latest acceptance run: `run_62d0d50094b1` (2026-11-22), after removing the minimum-LPA gate.
+Latest acceptance run: `run_a24662e7d68b` (2026-11-24), with the off-campus feeds enabled.
+Verification database: local SQLite at `scratchpad/offcampus_pipeline.db` because the isolated PostgreSQL 18 cluster was crashing on a Windows backend exception; production remains PostgreSQL.
 
 ## Reproduction
 
@@ -62,24 +63,24 @@ Report: `artifacts/pipeline_acceptance.md` (machine-readable copy: `artifacts/pi
 |---|---|---|
 | Discovery | PASS | 6 crawlable sources selected from `artifacts/crawl_seed_registry.json` |
 | Crawling | PASS | 5/6 sources produced pages; 65 URLs fetched; Trident denied by its login wall |
-| Extraction | PASS | 64 usable pages examined; 43 candidates found |
-| Normalization | PASS | 37 normalized events from 43 candidates; 6 duplicates collapsed |
-| Qualification | PASS | 21 qualified, 16 rejected |
-| Evidence | PASS | 104 evidence records; 0 events without evidence |
+| Extraction | PASS | 64 usable pages + 2 RSS feeds; 59 candidates found (16 off-campus) |
+| Normalization | PASS | 53 normalized events from 59 candidates; 6 duplicates collapsed |
+| Qualification | PASS | 35 qualified, 18 rejected |
+| Evidence | PASS | 195 evidence records; 0 events without evidence |
 | Contact Intelligence | PASS | Batch 7 output present (0 verified contacts) |
-| Consolidation | PASS | 21 outreach leads; Batch 8 exceptions = 0 |
-| Outreach | PASS | 21 companies with CSE/ECE branch eligibility; 16 review events |
-| Persistence | PASS | Snapshot `snap_20261122191200_6a1df334` persisted 21 leads matching 21 consolidated leads |
+| Consolidation | PASS | 35 outreach leads; Batch 8 exceptions = 0 |
+| Outreach | PASS | 29 companies with CSE/ECE branch eligibility; 23 review events |
+| Persistence | PASS | Snapshot `snap_20261124155942_41f3c065` persisted 35 leads matching 35 consolidated leads |
 | State | PASS | `terminal_status=SUCCESS`, 0 errors |
-| Yield | PASS | 43 candidates, 21 leads, 21 persisted leads |
+| Yield | PASS | 59 candidates, 35 leads, 35 persisted leads |
 
-Run duration: 224.86 seconds. Persistence counters for this run: `inserts=0`, `updates=21`, `unchanged=0`
-(the leads were already present from the preceding run and were updated under the new snapshot).
+Run duration: 329.49 seconds. Persistence counters for this run: `inserts=35`, `updates=0`, `unchanged=0`.
 
 CSE and ECE are umbrella groups. CSE covers CSE, IT, AI&DS, AIML, cybersecurity,
 and data science; ECE covers ECE, EEE, EIE, E&TC, instrumentation, and VLSI.
-CTC is reported but is not a qualification cutoff. EdgeForce's page states
-`₹5.00 – ₹10.00 LPA`, recorded as `min=5.0 / max=10.0`; it qualifies on its explicit ECE branch.
+CTC is reported but is not a qualification cutoff. Off-campus drives come from
+recent FreshersNow and OffCampusJobs4U RSS items; closed drives and past deadlines
+are skipped.
 
 The crawl now records Trident's login form as `AUTHENTICATION_REQUIRED` instead of reporting it as a
 healthy source; the pipeline accepts the run with the explicit warning that 1 of 6 sources produced no
@@ -99,14 +100,14 @@ in [`docs/GROUNDEDNESS_AUDIT.md`](GROUNDEDNESS_AUDIT.md).
 
 - `GET /health` → `{"status": "ok"}`
 - `GET /health/db` → `{"status": "ok"}`
-- `GET /leads/stats/summary` → `{"total_leads": 21, "by_priority": {"P3": 15, "P2": 6}, "by_contact_status": {"CONTACT_DISCOVERY_INCOMPLETE": 12, "NO_VERIFIED_PUBLIC_RECRUITMENT_PHONE": 9}, "by_operational_status": {"NEW": 21}}`
-- `GET /outreach/companies` → 21 companies (CSE/ECE branch eligibility; no LPA cutoff)
-- `GET /outreach/review` → 16 review events
+- `GET /leads/stats/summary` → `{"total_leads": 35, "by_priority": {"P0": 5, "P1": 3, "P2": 13, "P3": 14}, "by_contact_status": {"CONTACT_DISCOVERY_INCOMPLETE": 19, "NO_VERIFIED_PUBLIC_RECRUITMENT_PHONE": 16}}`
+- `GET /outreach/companies` → 29 companies (CSE/ECE branch eligibility, including 8 off-campus)
+- `GET /outreach/review` → 23 review events
 
 ## Certification scope and caveats
 
-- The pipeline was executed against a real PostgreSQL database with real external network access.
-- Docker Compose was not used; the native PostgreSQL instance was the database under test.
+- The certification run used a local SQLite verification database with real external network access because the isolated PostgreSQL cluster was crashing; the application and production configuration remain PostgreSQL.
+- Docker Compose was not used; the SQLite verification database was used for this run.
 - Live crawl output is inherently volatile. A PASS with `--require-yield` proves that all stages
   executed and produced at least one candidate, lead, and persisted record in that run; it does not
   guarantee the same counts on a future run.

@@ -19,6 +19,7 @@ class Settings(BaseSettings):
     database_url: str = "postgresql+asyncpg://user:password@localhost:5432/placement_db"
     ollama_endpoint: str = "http://localhost:11434"
     ollama_model: str = "llama3"
+    offcampus_recent_days: int = 14
     
     crawl_budget: CrawlBudgetConfig = CrawlBudgetConfig()
     eligibility: EligibilityConfig = EligibilityConfig()

@@ -21,7 +21,8 @@ filter; freshness is reported instead, so older real drives remain visible.
 
 ## Sources
 
-The pipeline currently selects 6 P0 sources:
+The pipeline selects 6 P0 college sources, plus two public off-campus RSS feeds
+(loaded by the off-campus collector, not the college crawler):
 
 | Source | Result |
 |---|---|
@@ -31,6 +32,8 @@ The pipeline currently selects 6 P0 sources:
 | GIET Archive | 5 named-company notices |
 | Trident Academy of Technology | Login wall → `AUTHENTICATION_REQUIRED` |
 | ADGIPS | Placement-notice category + current Learning Routes drive |
+| **FreshersNow** (`freshersnow.com/feed/`) | Recent `Off Campus` items with dated detail pages |
+| **OffCampusJobs4U** (`offcampusjobs4u.com/feed/`) | Recent `Off Campus` items with structured qualification, CTC, and deadline tables |
 
 ### How ADGIPS was added (verified)
 
@@ -80,33 +83,37 @@ API and dashboard:
 - `GET /outreach/companies/export`
 - Streamlit tab: **Outreach Companies** (with a review expander)
 
-## Measured result — run `run_62d0d50094b1`
+## Measured result — run `run_a24662e7d68b`
 
-- 6 sources selected, 5 usable (Trident login wall)
+- 6 college sources selected, 5 usable (Trident login wall)
 - 65 URLs fetched, 64 pages examined
-- 43 candidates → 37 normalized → 21 outreach companies
-- **21 qualified companies** on CSE/ECE branch eligibility; CTC is reported but
-  not gated
-- 16 review events:
-  - 13 `MISSING_BRANCHES`
-  - 3 `BRANCH_NOT_TARGET`
+- 2 off-campus feeds: 24 recent items, 24 detail pages, 16 candidates after
+  closed/non-technical filters
+- 59 candidates → 53 normalized → 35 leads → **29 outreach companies**
+- **29 qualified companies** on CSE/ECE branch eligibility; 8 are from the
+  off-campus feeds: Citigroup, Microsoft, Verisk, Equifax, FIS, Flex, Ford,
+  and Maersk
+- 23 review events:
+  - 18 `MISSING_BRANCHES`
+  - 5 `BRANCH_NOT_TARGET`
 
-EdgeForce now qualifies on its explicit ECE branch, with the page-stated range
-`₹5.00 – ₹10.00 LPA` recorded as `min=5.0 / max=10.0`. Contact discovery produced
-30 raw phone candidates and 0 verified contacts; contact fields are empty/nil
-rather than invented.
+Off-campus entries use the RSS publication date and any explicit deadline found
+on the detail page. Closed drives and drives past their deadline are skipped;
+no date, CTC, or branch is invented.
 
 ## What this means
 
-The branch gate is doing the filtering; package no longer blocks a company. The
-remaining bottleneck is branch evidence: 13 events have no branch data and are
-kept in review rather than guessed. To grow the qualified list, add public college
-notice feeds and parsers that expose branches; do not assume missing values.
+The branch gate is doing the filtering; package no longer blocks a company.
+Off-campus feeds add current drives, but some FreshersNow detail pages
+omit the qualification table, so those entries stay in review rather than being
+guessed. Add more public feeds or parsers that expose branches to grow the list;
+do not assume missing values.
 
 ## Configuration
 
 ```env
 HOME_INSTITUTION=IIIT Sri City
+OFFCAMPUS_RECENT_DAYS=14
 ```
 
 Run:

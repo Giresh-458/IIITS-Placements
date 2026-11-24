@@ -23,7 +23,7 @@ The Placement Intelligence Agent automates:
 - **Persistence & Auditing**: PostgreSQL relational backend via SQLAlchemy (asyncpg) with Alembic schema versioning, source-truth immutability, and append-only audit logging.
 - **REST API**: FastAPI service exposing leads, stats, health checks, alerts, and CSV exports.
 - **Analytics Dashboard**: Streamlit web dashboard (`src/dashboard/app.py`) for outreach lead exploration and source telemetry.
-- **Goal-aligned outreach list**: companies from other colleges that hire CSE/ECE students, with CTC reported, and missing data kept in a review list instead of being assumed.
+- **Goal-aligned outreach list**: companies from other colleges that hire CSE/ECE students, plus recent public off-campus drives, with CTC reported and missing data kept in a review list instead of being assumed.
 
 ## 3. Technology Stack
 
@@ -83,6 +83,7 @@ Key settings configured via `.env` (referenced in `.env.example`):
 | `SCHEDULER_INTERVAL_SECONDS` | Ingestion scheduler polling interval | `5` |
 | `ENABLE_SCHEDULED_CRAWLS` | Feature flag for autonomous scheduled crawls | `false` |
 | `RECENT_EVENT_DAYS_WINDOW` | Freshness window for event qualification (days) | `15` |
+| `OFFCAMPUS_RECENT_DAYS` | Recent off-campus RSS window (days) | `14` |
 | `MAX_RUNTIME_SECONDS` | Maximum crawl execution budget | `3600` |
 | `OLLAMA_ENDPOINT` | Local Ollama LLM service endpoint | `http://localhost:11434` |
 | `OLLAMA_MODEL` | LLM model for extraction assistance | `llama3` |
@@ -137,10 +138,17 @@ The standalone scripts remain supported for stage-level debugging. A successful 
 Batch 8 also writes the goal-aligned company list:
 
 - `artifacts/outreach_companies.json` / `.csv` — companies from other colleges that
-  hire CSE or ECE students, grouped across colleges with drives, CTC, branches,
-  freshness, and contact routes. CTC is reported but is not a qualification cutoff.
+  hire CSE or ECE students, plus recent public off-campus drives, grouped across
+  sources with drives, CTC, branches, freshness, and contact routes. CTC is
+  reported but is not a qualification cutoff.
 - `artifacts/outreach_review.json` — events that do not qualify, with reasons such
   as missing branches or a non-target branch.
+
+Off-campus discovery uses the dated public RSS feeds from **FreshersNow** and
+**OffCampusJobs4U**. Closed drives, drives past their deadline, walk-ins, and
+internships are skipped. LinkedIn posts are not scraped: they usually expose only
+relative ages and many omit the drive date. Set `OFFCAMPUS_RECENT_DAYS` to control
+the recency window.
 
 Missing values are never assumed. API endpoints are `GET /outreach/companies`,
 `GET /outreach/review`, and `GET /outreach/companies/export`; the dashboard has an
@@ -211,7 +219,7 @@ python -m pytest tests/live_integration -m "live_integration"
 - **Execution paths are still separate**: the standalone scripts and the orchestrated path both work, but they have not been accepted as equivalent. The orchestrated path is now runnable via `scripts/run_pipeline.py run` and reports stage-level acceptance; the standalone scripts remain for stage-level debugging.
 - **Live infrastructure dependency**: live integration tests require configured services; their actual results must be collected from the environment in which they run.
 - **Pipeline acceptance is stage-based**: use the `PIPELINE_ACCEPTANCE` verdict from an actual `run` execution. Unit tests alone do not constitute an end-to-end GO decision.
-- **Outreach coverage is currently thin**: 21 companies qualify on CSE/ECE branch
-  eligibility. CTC is reported but no longer gated. Of the 37 normalized events,
-  16 remain in review because 13 have no branch data and 3 are non-target branches.
-  Expanding verified college feeds is the next step.
+- **Outreach coverage is still thin**: 29 companies qualify on CSE/ECE branch
+  eligibility, including 8 recent off-campus drives. 23 events remain in review
+  because 18 have no branch data and 5 are non-target branches. Expanding verified
+  feeds is the next step.

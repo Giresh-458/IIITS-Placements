@@ -17,7 +17,11 @@ async def scheduled_ingestion():
     print("Starting scheduled pipeline run", flush=True)
     try:
         from src.orchestration.pipeline import PipelineOrchestrator
-        orchestrator = PipelineOrchestrator(db_manager)
+        from src.collectors.offcampus import collect_offcampus_candidates
+
+        orchestrator = PipelineOrchestrator(
+            db_manager, offcampus_collector=collect_offcampus_candidates
+        )
         final_state = await orchestrator.run()
         print(f"Scheduled pipeline result: {final_state['telemetry']}", flush=True)
     except Exception as e:

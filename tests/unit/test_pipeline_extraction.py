@@ -41,6 +41,43 @@ async def test_extraction_builds_candidates_from_crawled_pages():
         "candidates_found": 1,
         "candidates_by_source": {"Test College": 1},
         "pages_without_candidates": 0,
+        "offcampus": {},
+        "offcampus_candidates": 0,
+    }
+
+
+@pytest.mark.asyncio
+async def test_extraction_appends_injected_offcampus_candidates():
+    from src.models.domain import HiringEventCandidate
+
+    def collector():
+        return (
+            [
+                HiringEventCandidate(
+                    institution="Feed (Off-campus)",
+                    company_name="FeedCorp",
+                    role="Software Engineer",
+                    event_url="https://feed.example/job",
+                    source_seed_url="https://feed.example/rss",
+                    event_date_raw="2026-11-24",
+                    campus_mode="Off Campus",
+                    eligible_branches=["CSE"],
+                )
+            ],
+            {"candidates": 1},
+        )
+
+    state = create_initial_state()
+    state["crawled_pages"] = [_page("Campus Recruitment Drive by TechCorp")]
+
+    await PipelineOrchestrator(offcampus_collector=collector)._do_extraction(state)
+
+    assert len(state["raw_candidates"]) == 2
+    assert state["telemetry"]["extraction_candidates"] == 2
+    assert state["telemetry"]["offcampus_candidates"] == 1
+    assert state["extraction_telemetry"]["candidates_by_source"] == {
+        "Test College": 1,
+        "Feed (Off-campus)": 1,
     }
 
 
