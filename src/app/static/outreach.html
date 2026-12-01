@@ -180,6 +180,64 @@
       margin: 0 0 20px;
     }
 
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: end;
+      gap: 12px;
+      margin: 0 0 16px;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      min-width: 0;
+    }
+
+    .field--search {
+      flex: 1 1 360px;
+      max-width: 520px;
+    }
+
+    .field label {
+      color: var(--muted);
+      font-size: 0.67rem;
+      font-weight: 650;
+      letter-spacing: 0.09em;
+      text-transform: uppercase;
+    }
+
+    .search-input,
+    .sort-select {
+      min-height: 44px;
+      padding: 0 12px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--surface);
+      color: var(--text);
+      font: inherit;
+      font-size: 1rem;
+    }
+
+    .search-input {
+      width: 100%;
+    }
+
+    .search-input::placeholder {
+      color: var(--muted);
+    }
+
+    .search-input:hover,
+    .sort-select:hover {
+      border-color: var(--border-strong);
+    }
+
+    .sort-select {
+      min-width: 180px;
+      cursor: pointer;
+    }
+
     .filter {
       min-height: 44px;
       padding: 0 12px;
@@ -244,6 +302,26 @@
       color: var(--muted);
       font-size: 0.7rem;
       font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    .flags {
+      display: flex;
+      flex: none;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+
+    .flag {
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: var(--accent-soft);
+      color: var(--accent-text);
+      font-size: 0.67rem;
+      font-weight: 650;
+      letter-spacing: 0.02em;
       white-space: nowrap;
     }
 
@@ -430,6 +508,13 @@
       .theme-toggle {
         align-self: flex-end;
       }
+
+      .toolbar,
+      .field,
+      .search-input,
+      .sort-select {
+        width: 100%;
+      }
     }
 
     @media (prefers-reduced-motion: reduce) {
@@ -468,9 +553,27 @@
     </header>
 
     <main aria-label="Outreach companies">
+      <div class="toolbar">
+        <div class="field field--search">
+          <label for="search">Search companies</label>
+          <input id="search" class="search-input" type="search" placeholder="Company, branch, or source" autocomplete="off">
+        </div>
+        <div class="field">
+          <label for="sort">Sort</label>
+          <select id="sort" class="sort-select">
+            <option value="newest">Newest</option>
+            <option value="package">Package high to low</option>
+            <option value="company">Company A–Z</option>
+          </select>
+        </div>
+      </div>
+
       <div class="filters" id="filters" role="group" aria-label="Filter companies">
         <button class="filter" type="button" data-filter="all" aria-pressed="true">
           All <span id="count-all">0</span>
+        </button>
+        <button class="filter" type="button" data-filter="offcampus" aria-pressed="false">
+          Off-campus <span id="count-offcampus">0</span>
         </button>
         <button class="filter" type="button" data-filter="package" aria-pressed="false">
           With package <span id="count-package">0</span>
@@ -490,6 +593,12 @@
       <section id="empty" class="state" hidden>
         <h2>No companies yet</h2>
         <p>Run the pipeline to create `artifacts/outreach_companies.json`, then reload this page.</p>
+      </section>
+
+      <section id="no-results" class="state" role="status" hidden>
+        <h2>No companies match</h2>
+        <p>Try a different search or filter.</p>
+        <button id="clear-filters" class="retry" type="button">Clear filters</button>
       </section>
 
       <section id="grid" class="grid" aria-label="Outreach company cards" hidden></section>
@@ -517,7 +626,12 @@
       const emptyState = document.getElementById("empty");
       const retry = document.getElementById("retry");
       const countAll = document.getElementById("count-all");
+      const countOffcampus = document.getElementById("count-offcampus");
       const countPackage = document.getElementById("count-package");
+      const search = document.getElementById("search");
+      const sort = document.getElementById("sort");
+      const noResults = document.getElementById("no-results");
+      const clearFilters = document.getElementById("clear-filters");
       const filterButtons = Array.from(document.querySelectorAll("[data-filter]"));
       let allCompanies = [];
       let activeFilter = "all";
@@ -767,21 +881,56 @@
 
       function createCard(company) {
         const card = element("article", "card");
-        card.dataset.package = hasPackage(company) ? "true" : "false";
         const drives = Array.isArray(company.drives) ? company.drives.length : 0;
         const recent = company.most_recent_drive || company.drives?.[0] || {};
+        const branches = Array.isArray(company.branches) ? company.branches : [];
+        const colleges = Array.isArray(company.source_colleges)
+          ? company.source_colleges.filter(Boolean)
+          : [];
+        const offcampus = colleges.some((college) =>
+          /off-campus|offcampus/i.test(college)
+        );
+        const ctc = formatCtc(company);
+        const ctcNumbers = [
+          asNumber(company.ctc_min_lpa ?? company.ctc_lpa),
+          asNumber(company.ctc_max_lpa ?? company.ctc_lpa)
+        ].filter((value) => value !== null);
+        const displaySources = colleges.map((college) =>
+          college.replace(/\s*\(Off-campus\)$/i, "")
+        );
+        const roles = (Array.isArray(company.drives) ? company.drives : [])
+          .map((drive) => drive.role)
+          .filter(Boolean);
+
+        card.dataset.package = hasPackage(company) ? "true" : "false";
+        card.dataset.offcampus = offcampus ? "true" : "false";
+        card.dataset.date = recent.event_date || "";
+        card.dataset.ctc = String(ctcNumbers.length ? Math.max(...ctcNumbers) : 0);
+        card.dataset.name = text(company.company).toLowerCase();
+        card.dataset.search = [
+          company.company,
+          branches.join(" "),
+          colleges.join(" "),
+          roles.join(" ")
+        ]
+          .join(" ")
+          .toLowerCase();
 
         const head = element("div", "card__head");
         const name = element("h2", "company", company.company || "Unknown company");
         head.appendChild(name);
+        const flags = element("div", "flags");
+        if (offcampus) {
+          flags.appendChild(element("span", "flag", "Off-campus"));
+        }
         if (drives > 1) {
-          head.appendChild(
-            element("span", "drives", drives + " drives")
-          );
+          flags.appendChild(element("span", "drives", drives + " drives"));
+        }
+        if (flags.children.length > 0) {
+          head.appendChild(flags);
         }
         card.appendChild(head);
 
-        const ctc = formatCtc(company);
         const ctcRow = element("div", "ctc-row");
         ctcRow.appendChild(element("span", "label", "CTC"));
         const ctcValue = element("span", "ctc", ctc.value);
@@ -791,7 +940,6 @@
         ctcRow.appendChild(ctcValue);
         card.appendChild(ctcRow);
 
-        const branches = Array.isArray(company.branches) ? company.branches : [];
         if (branches.length > 0) {
           const branchList = element("div", "branches");
           branches.forEach((branch) => {
@@ -805,16 +953,15 @@
           card.appendChild(branchList);
         }
 
-        const colleges = Array.isArray(company.source_colleges)
-          ? company.source_colleges.filter(Boolean)
-          : [];
         const source = element("p", "source");
         source.appendChild(element("span", "label", "Source"));
-        if (colleges.length > 0) {
-          source.appendChild(element("span", "value", colleges.join(", ")));
-        } else {
-          source.appendChild(element("span", "value", "Not stated"));
-        }
+        source.appendChild(
+          element(
+            "span",
+            "value",
+            displaySources.length > 0 ? displaySources.join(", ") : "Not stated"
+          )
+        );
         const date = formatDate(recent.event_date);
         if (date) {
           source.appendChild(element("span", "dot", "·"));
@@ -846,6 +993,7 @@
         loading.hidden = false;
         errorState.hidden = true;
         emptyState.hidden = true;
+        noResults.hidden = true;
         grid.hidden = true;
         count.textContent = "Loading";
       }
@@ -854,40 +1002,100 @@
         loading.hidden = true;
         errorState.hidden = false;
         emptyState.hidden = true;
+        noResults.hidden = true;
         grid.hidden = true;
         count.textContent = "Unavailable";
       }
 
-      function applyFilter() {
+      function sortCards() {
+        const mode = sort.value;
+        const cards = Array.from(grid.children);
+        cards.sort((a, b) => {
+          if (mode === "package") {
+            const difference = Number(b.dataset.ctc) - Number(a.dataset.ctc);
+            if (difference !== 0) {
+              return difference;
+            }
+          } else if (mode === "company") {
+            return a.dataset.name.localeCompare(b.dataset.name);
+          } else {
+            const difference = (b.dataset.date || "").localeCompare(
+              a.dataset.date || ""
+            );
+            if (difference !== 0) {
+              return difference;
+            }
+          }
+          return a.dataset.name.localeCompare(b.dataset.name);
+        });
+        cards.forEach((card) => grid.appendChild(card));
+      }
+
+      function applyView() {
+        sortCards();
+        const query = search.value.trim().toLowerCase();
         const cards = Array.from(grid.children);
         let visible = 0;
         cards.forEach((card) => {
-          const hide =
-            activeFilter === "package" && card.dataset.package !== "true";
-          card.hidden = hide;
-          if (!hide) {
+          let show = true;
+          if (activeFilter === "package" && card.dataset.package !== "true") {
+            show = false;
+          }
+          if (activeFilter === "offcampus" && card.dataset.offcampus !== "true") {
+            show = false;
+          }
+          if (query && !(card.dataset.search || "").includes(query)) {
+            show = false;
+          }
+          card.hidden = !show;
+          if (show) {
             visible += 1;
           }
         });
+
         filterButtons.forEach((button) => {
           button.setAttribute(
             "aria-pressed",
             String(button.dataset.filter === activeFilter)
           );
         });
-        if (activeFilter === "package") {
+
+        const total = allCompanies.length;
+        countAll.textContent = String(total);
+        countOffcampus.textContent = String(
+          Array.from(grid.children).filter(
+            (card) => card.dataset.offcampus === "true"
+          ).length
+        );
+        countPackage.textContent = String(
+          Array.from(grid.children).filter(
+            (card) => card.dataset.package === "true"
+          ).length
+        );
+
+        if (query) {
+          count.textContent = visible + " of " + total + " companies";
+        } else if (activeFilter === "package") {
           count.textContent =
-            visible + (visible === 1 ? " company with package" : " companies with package");
+            visible +
+            (visible === 1 ? " company with package" : " companies with package");
+        } else if (activeFilter === "offcampus") {
+          count.textContent =
+            visible + (visible === 1 ? " off-campus company" : " off-campus companies");
         } else {
           count.textContent =
-            allCompanies.length +
-            (allCompanies.length === 1 ? " company" : " companies");
+            visible + (visible === 1 ? " company" : " companies");
         }
+
+        const hasResults = visible > 0;
+        noResults.hidden = !(total > 0 && !hasResults);
+        grid.hidden = !hasResults;
       }
 
       function showCompanies(companies) {
         loading.hidden = true;
         errorState.hidden = true;
+        noResults.hidden = true;
         grid.replaceChildren();
         allCompanies = Array.isArray(companies) ? companies : [];
 
@@ -895,6 +1103,7 @@
           emptyState.hidden = false;
           grid.hidden = true;
           countAll.textContent = "0";
+          countOffcampus.textContent = "0";
           countPackage.textContent = "0";
           count.textContent = "0 companies";
           return;
@@ -902,14 +1111,12 @@
 
         emptyState.hidden = true;
         grid.hidden = false;
-        countAll.textContent = String(companies.length);
-        countPackage.textContent = String(companies.filter(hasPackage).length);
         const fragment = document.createDocumentFragment();
         companies.forEach((company) => {
           fragment.appendChild(createCard(company));
         });
         grid.appendChild(fragment);
-        applyFilter();
+        applyView();
       }
 
       async function load() {
@@ -936,10 +1143,18 @@
       }
 
       retry.addEventListener("click", load);
+      search.addEventListener("input", applyView);
+      sort.addEventListener("change", applyView);
+      clearFilters.addEventListener("click", () => {
+        activeFilter = "all";
+        search.value = "";
+        sort.value = "newest";
+        applyView();
+      });
       filterButtons.forEach((button) => {
         button.addEventListener("click", () => {
           activeFilter = button.dataset.filter;
-          applyFilter();
+          applyView();
         });
       });
       load();

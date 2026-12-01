@@ -27,7 +27,22 @@ from src.normalization.compensation_normalizer import normalize_compensation
 from src.normalization.date_normalizer import parse_date_to_iso
 
 FEEDS = (
-    ("FreshersNow", "https://www.freshersnow.com/feed/"),
+    (
+        "FreshersNow",
+        "https://www.freshersnow.com/category/off-campus/feed/",
+    ),
+    (
+        "FreshersNow",
+        "https://www.freshersnow.com/category/off-campus/feed/?paged=2",
+    ),
+    (
+        "FreshersNow",
+        "https://www.freshersnow.com/category/off-campus/feed/?paged=3",
+    ),
+    (
+        "FreshersNow",
+        "https://www.freshersnow.com/category/off-campus/feed/?paged=4",
+    ),
     ("OffCampusJobs4U", "https://offcampusjobs4u.com/feed/"),
 )
 
@@ -81,8 +96,11 @@ _FIELD_ALIASES = {
     "role": ("job role", "job role / designation", "designation", "role"),
     "qualification": (
         "educational qualification",
+        "educational qualifications",
         "qualification",
+        "qualifications",
         "academic qualification",
+        "eligibility criteria",
     ),
     "branches": (
         "eligible engineering branches",

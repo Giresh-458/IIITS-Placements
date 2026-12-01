@@ -32,7 +32,7 @@ The pipeline selects 6 P0 college sources, plus two public off-campus RSS feeds
 | GIET Archive | 5 named-company notices |
 | Trident Academy of Technology | Login wall → `AUTHENTICATION_REQUIRED` |
 | ADGIPS | Placement-notice category + current Learning Routes drive |
-| **FreshersNow** (`freshersnow.com/feed/`) | Recent `Off Campus` items with dated detail pages |
+| **FreshersNow** (`freshersnow.com/category/off-campus/feed/`, pages 1–4) | Recent `Off Campus` items with dated detail pages |
 | **OffCampusJobs4U** (`offcampusjobs4u.com/feed/`) | Recent `Off Campus` items with structured qualification, CTC, and deadline tables |
 
 ### How ADGIPS was added (verified)
@@ -83,23 +83,24 @@ API and dashboard:
 - `GET /outreach/companies/export`
 - Streamlit tab: **Outreach Companies** (with a review expander)
 
-## Measured result — run `run_a24662e7d68b`
+## Measured result — run `run_f0aa86e652ae`
 
-- 6 college sources selected, 5 usable (Trident login wall)
-- 65 URLs fetched, 64 pages examined
-- 2 off-campus feeds: 24 recent items, 24 detail pages, 16 candidates after
+- 6 college sources selected, 4 usable (RGUKT `/hub/tnp/index/0` now returns 404; Trident login wall)
+- 51 URLs fetched, 49 pages examined
+- 5 off-campus feed requests: 61 recent items, 61 detail pages, 41 candidates after
   closed/non-technical filters
-- 59 candidates → 53 normalized → 35 leads → **29 outreach companies**
-- **29 qualified companies** on CSE/ECE branch eligibility; 8 are from the
-  off-campus feeds: Citigroup, Microsoft, Verisk, Equifax, FIS, Flex, Ford,
-  and Maersk
-- 23 review events:
-  - 18 `MISSING_BRANCHES`
-  - 5 `BRANCH_NOT_TARGET`
+- 64 candidates → 62 normalized → 47 leads → **32 outreach companies**
+- **19 off-campus companies**, including Johnson Controls, Delta Air Lines,
+  Akamai, Apple, GE Vernova, AON, Citigroup, IQVIA, Microsoft, Equifax, Baxter,
+  Birlasoft, Duck Creek, Flex, Ford, Maersk, Deloitte, Honeywell, and Kyndryl
+- 28 review events:
+  - 25 `MISSING_BRANCHES`
+  - 3 `BRANCH_NOT_TARGET`
 
 Off-campus entries use the RSS publication date and any explicit deadline found
 on the detail page. Closed drives and drives past their deadline are skipped;
-no date, CTC, or branch is invented.
+no date, CTC, or branch is invented. FreshersNow pages 1–4 are used so recent
+drives do not disappear when page 1 rotates.
 
 ## What this means
 

@@ -9,7 +9,7 @@ Docker: not exercised (Docker Desktop daemon was unavailable; the native Postgre
 This record reflects an observed run on the date above. Live crawl yields vary by source; re-run the
 commands below instead of treating these counts as permanent expectations.
 
-Latest acceptance run: `run_a24662e7d68b` (2026-11-24), with the off-campus feeds enabled.
+Latest acceptance run: `run_f0aa86e652ae` (2026-12-01), with paginated off-campus feeds enabled.
 Verification database: local SQLite at `scratchpad/offcampus_pipeline.db` because the isolated PostgreSQL 18 cluster was crashing on a Windows backend exception; production remains PostgreSQL.
 
 ## Reproduction
@@ -62,29 +62,30 @@ Report: `artifacts/pipeline_acceptance.md` (machine-readable copy: `artifacts/pi
 | Stage | Result | Evidence from the run |
 |---|---|---|
 | Discovery | PASS | 6 crawlable sources selected from `artifacts/crawl_seed_registry.json` |
-| Crawling | PASS | 5/6 sources produced pages; 65 URLs fetched; Trident denied by its login wall |
-| Extraction | PASS | 64 usable pages + 2 RSS feeds; 59 candidates found (16 off-campus) |
-| Normalization | PASS | 53 normalized events from 59 candidates; 6 duplicates collapsed |
-| Qualification | PASS | 35 qualified, 18 rejected |
-| Evidence | PASS | 195 evidence records; 0 events without evidence |
+| Crawling | PASS | 4/6 sources produced pages; 51 URLs fetched; Trident login wall and RGUKT 404 |
+| Extraction | PASS | 49 usable pages + 61 off-campus feed items; 64 candidates found (41 off-campus) |
+| Normalization | PASS | 62 normalized events from 64 candidates; 2 duplicates collapsed |
+| Qualification | PASS | 47 qualified, 15 rejected |
+| Evidence | PASS | 248 evidence records; 0 events without evidence |
 | Contact Intelligence | PASS | Batch 7 output present (0 verified contacts) |
-| Consolidation | PASS | 35 outreach leads; Batch 8 exceptions = 0 |
-| Outreach | PASS | 29 companies with CSE/ECE branch eligibility; 23 review events |
-| Persistence | PASS | Snapshot `snap_20261124155942_41f3c065` persisted 35 leads matching 35 consolidated leads |
+| Consolidation | PASS | 47 outreach leads; Batch 8 exceptions = 0 |
+| Outreach | PASS | 32 companies with CSE/ECE branch eligibility; 19 off-campus; 28 review events |
+| Persistence | PASS | Snapshot `snap_20261201131151_57b30ee2` persisted 47 leads matching 47 consolidated leads |
 | State | PASS | `terminal_status=SUCCESS`, 0 errors |
-| Yield | PASS | 59 candidates, 35 leads, 35 persisted leads |
+| Yield | PASS | 64 candidates, 47 leads, 47 persisted leads |
 
-Run duration: 329.49 seconds. Persistence counters for this run: `inserts=35`, `updates=0`, `unchanged=0`.
+Run duration: 435.11 seconds. Persistence counters for this run: `inserts=16`, `updates=31`, `unchanged=0`.
 
 CSE and ECE are umbrella groups. CSE covers CSE, IT, AI&DS, AIML, cybersecurity,
 and data science; ECE covers ECE, EEE, EIE, E&TC, instrumentation, and VLSI.
 CTC is reported but is not a qualification cutoff. Off-campus drives come from
-recent FreshersNow and OffCampusJobs4U RSS items; closed drives and past deadlines
-are skipped.
+FreshersNow off-campus category pages 1–4 and OffCampusJobs4U; closed drives and
+past deadlines are skipped. RGUKT's old T&P seed returns 404, so its package-rich
+campus entries are temporarily unavailable rather than reused from stale data.
 
-The crawl now records Trident's login form as `AUTHENTICATION_REQUIRED` instead of reporting it as a
-healthy source; the pipeline accepts the run with the explicit warning that 1 of 6 sources produced no
-usable page.
+The crawl records Trident's login form as `AUTHENTICATION_REQUIRED` and RGUKT's old
+T&P URL as HTTP 404; the pipeline accepts the run with the explicit warning that 2
+of 6 sources produced no usable page.
 
 The page-level comparison, false positives, false negatives, and remaining limitations are recorded
 in [`docs/GROUNDEDNESS_AUDIT.md`](GROUNDEDNESS_AUDIT.md).
@@ -100,9 +101,9 @@ in [`docs/GROUNDEDNESS_AUDIT.md`](GROUNDEDNESS_AUDIT.md).
 
 - `GET /health` → `{"status": "ok"}`
 - `GET /health/db` → `{"status": "ok"}`
-- `GET /leads/stats/summary` → `{"total_leads": 35, "by_priority": {"P0": 5, "P1": 3, "P2": 13, "P3": 14}, "by_contact_status": {"CONTACT_DISCOVERY_INCOMPLETE": 19, "NO_VERIFIED_PUBLIC_RECRUITMENT_PHONE": 16}}`
-- `GET /outreach/companies` → 29 companies (CSE/ECE branch eligibility, including 8 off-campus)
-- `GET /outreach/review` → 23 review events
+- `GET /leads/stats/summary` → `{"total_leads": 47, "by_priority": {"P0": 17, "P1": 1, "P2": 22, "P3": 7}, "by_contact_status": {"CONTACT_DISCOVERY_INCOMPLETE": 36, "NO_VERIFIED_PUBLIC_RECRUITMENT_PHONE": 11}}`
+- `GET /outreach/companies` → 32 companies (CSE/ECE branch eligibility, including 19 off-campus)
+- `GET /outreach/review` → 28 review events
 
 ## Certification scope and caveats
 

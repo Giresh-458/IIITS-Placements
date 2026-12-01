@@ -145,11 +145,11 @@ Batch 8 also writes the goal-aligned company list:
 - `artifacts/outreach_review.json` — events that do not qualify, with reasons such
   as missing branches or a non-target branch.
 
-Off-campus discovery uses the dated public RSS feeds from **FreshersNow** and
-**OffCampusJobs4U**. Closed drives, drives past their deadline, walk-ins, and
-internships are skipped. LinkedIn posts are not scraped: they usually expose only
-relative ages and many omit the drive date. Set `OFFCAMPUS_RECENT_DAYS` to control
-the recency window.
+Off-campus discovery uses the dated public RSS feeds from **FreshersNow** (off-campus
+category, pages 1–4) and **OffCampusJobs4U**. Closed drives, drives past their deadline,
+walk-ins, and internships are skipped. LinkedIn posts are not scraped: they usually
+expose only relative ages and many omit the drive date. Set `OFFCAMPUS_RECENT_DAYS`
+to control the recency window.
 
 Missing values are never assumed. API endpoints are `GET /outreach/companies`,
 `GET /outreach/review`, and `GET /outreach/companies/export`; the dashboard has an
@@ -220,7 +220,8 @@ python -m pytest tests/live_integration -m "live_integration"
 - **Execution paths are still separate**: the standalone scripts and the orchestrated path both work, but they have not been accepted as equivalent. The orchestrated path is now runnable via `scripts/run_pipeline.py run` and reports stage-level acceptance; the standalone scripts remain for stage-level debugging.
 - **Live infrastructure dependency**: live integration tests require configured services; their actual results must be collected from the environment in which they run.
 - **Pipeline acceptance is stage-based**: use the `PIPELINE_ACCEPTANCE` verdict from an actual `run` execution. Unit tests alone do not constitute an end-to-end GO decision.
-- **Outreach coverage is still thin**: 29 companies qualify on CSE/ECE branch
-  eligibility, including 8 recent off-campus drives. 23 events remain in review
-  because 18 have no branch data and 5 are non-target branches. Expanding verified
-  feeds is the next step.
+- **Outreach coverage is still thin**: 32 companies qualify, including 19 recent
+  off-campus drives. 28 events remain in review because 25 have no branch data
+  and 3 are non-target branches. RGUKT's old T&P URL currently returns 404, so
+  package-rich campus entries are temporarily unavailable; the source is not
+  silently replaced with stale data.

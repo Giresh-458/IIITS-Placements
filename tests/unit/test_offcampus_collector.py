@@ -1,6 +1,7 @@
 from datetime import date, datetime, timezone
 
 from src.collectors.offcampus import (
+    FEEDS,
     collect_offcampus_candidates,
     parse_detail,
     parse_feed,
@@ -156,7 +157,7 @@ def test_collect_offcampus_candidates_uses_feed_and_detail_without_network():
     </channel></rss>"""
 
     def fetcher(url):
-        if url.endswith("/feed/") or "rss" in url:
+        if url in {feed_url for _, feed_url in FEEDS}:
             return _Response(content=feed)
         return _Response(text=_detail_html())
 
