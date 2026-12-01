@@ -119,7 +119,7 @@ The card UI is published with GitHub Pages by
 `.github/workflows/refresh-and-deploy.yml`:
 
 - Runs the pipeline on a 6-hour schedule and on `workflow_dispatch`.
-- Uses a fresh local SQLite database for the verification run.
+- Uses a PostgreSQL 18 service with Alembic migrations for the verification run.
 - Builds a static `site/` from `artifacts/outreach_companies.json`.
 - Deploys it to `https://giresh-458.github.io/IIITS-Placements/`.
 

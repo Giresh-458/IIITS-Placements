@@ -21,8 +21,22 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 35
     env:
-      DATABASE_URL: sqlite+aiosqlite:///${{ github.workspace }}/pipeline.db
+      DATABASE_URL: postgresql+asyncpg://postgres:postgres@127.0.0.1:5432/placement_db
       ENABLE_SCHEDULED_CRAWLS: "false"
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: placement_db
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d placement_db"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -36,8 +50,8 @@ jobs:
       - name: Install dependencies
         run: pip install -r requirements.txt
 
-      - name: Create SQLite schema
-        run: python scripts/init_sqlite.py
+      - name: Run database migrations
+        run: alembic upgrade head
 
       - name: Run pipeline
         run: python scripts/run_pipeline.py run --require-yield
