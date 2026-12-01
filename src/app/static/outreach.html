@@ -616,6 +616,8 @@
   <script>
     (() => {
       const THEME_KEY = "outreach-theme";
+      const DATA_URL =
+        window.OUTREACH_DATA_URL || "/outreach/companies";
       const root = document.documentElement;
       const themeToggle = document.getElementById("theme-toggle");
       const themeLabel = document.getElementById("theme-label");
@@ -1126,7 +1128,7 @@
         const controller = new AbortController();
         const timer = window.setTimeout(() => controller.abort(), 10000);
         try {
-          const response = await fetch("/outreach/companies", {
+          const response = await fetch(DATA_URL, {
             headers: { Accept: "application/json" },
             cache: "no-store",
             signal: controller.signal

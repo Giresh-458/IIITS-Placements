@@ -44,6 +44,7 @@ env/
 # Build outputs
 build/
 dist/
+/site/
 
 # OS / Editor files
 .DS_Store

@@ -13,4 +13,5 @@ def test_outreach_card_ui_is_served_at_ui_and_root():
         assert "Outreach companies" in response.text
         assert 'id="theme-toggle"' in response.text
         assert 'data-filter="package"' in response.text
-        assert 'fetch("/outreach/companies"' in response.text
+        assert "window.OUTREACH_DATA_URL" in response.text
+        assert "fetch(DATA_URL" in response.text

@@ -113,6 +113,19 @@ The minimal company-card UI is served at `http://localhost:8000/ui` (and `/`). I
 `/outreach/companies`, includes a light/dark theme toggle, and has All / With package
 filters.
 
+### Public card site and automatic refresh
+
+The card UI is published with GitHub Pages by
+`.github/workflows/refresh-and-deploy.yml`:
+
+- Runs the pipeline on a 6-hour schedule and on `workflow_dispatch`.
+- Uses a fresh local SQLite database for the verification run.
+- Builds a static `site/` from `artifacts/outreach_companies.json`.
+- Deploys it to `https://giresh-458.github.io/IIITS-Placements/`.
+
+Enable **Settings → Pages → Build and deployment → GitHub Actions** once in the
+repository; afterward the schedule updates the public site without a server.
+
 ### Running the Dashboard
 ```bash
 streamlit run src/dashboard/app.py
