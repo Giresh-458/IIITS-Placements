@@ -1,0 +1,44 @@
+{
+  "recent_days": 14,
+  "sources": [
+    {
+      "name": "FreshersNow",
+      "type": "rss",
+      "enabled": true,
+      "urls": [
+        "https://www.freshersnow.com/category/off-campus/feed/",
+        "https://www.freshersnow.com/category/off-campus/feed/?paged=2",
+        "https://www.freshersnow.com/category/off-campus/feed/?paged=3",
+        "https://www.freshersnow.com/category/off-campus/feed/?paged=4"
+      ]
+    },
+    {
+      "name": "OffCampusJobs4U",
+      "type": "rss",
+      "enabled": true,
+      "urls": [
+        "https://offcampusjobs4u.com/feed/"
+      ]
+    },
+    {
+      "name": "OffCampusJobs4U",
+      "type": "html_listing",
+      "enabled": true,
+      "urls": [
+        "https://offcampusjobs4u.com/2026-batch-off-campus-jobs/",
+        "https://offcampusjobs4u.com/2027-batch-off-campus-jobs/"
+      ],
+      "max_items": 15,
+      "exclude_url_parts": [
+        "/category/",
+        "batch-off-campus-jobs",
+        "/about-us/",
+        "/contact",
+        "/privacy",
+        "internship",
+        "walk-in",
+        "work-from-home"
+      ]
+    }
+  ]
+}

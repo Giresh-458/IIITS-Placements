@@ -33,7 +33,11 @@ The pipeline selects 6 P0 college sources, plus two public off-campus RSS feeds
 | Trident Academy of Technology | Login wall → `AUTHENTICATION_REQUIRED` |
 | ADGIPS | Placement-notice category + current Learning Routes drive |
 | **FreshersNow** (`freshersnow.com/category/off-campus/feed/`, pages 1–4) | Recent `Off Campus` items with dated detail pages |
-| **OffCampusJobs4U** (`offcampusjobs4u.com/feed/`) | Recent `Off Campus` items with structured qualification, CTC, and deadline tables |
+| **OffCampusJobs4U** RSS | Latest 10 off-campus posts |
+| **OffCampusJobs4U** 2026/2027 archives | Newest 15 links per archive page, with detail pages |
+
+Sources are configured in `config/offcampus_sources.json`; adding or disabling a
+source is a config edit, not a code change.
 
 ### How ADGIPS was added (verified)
 
@@ -83,24 +87,26 @@ API and dashboard:
 - `GET /outreach/companies/export`
 - Streamlit tab: **Outreach Companies** (with a review expander)
 
-## Measured result — run `run_f0aa86e652ae`
+## Measured result — run `run_23af49dbd4e6`
 
 - 6 college sources selected, 4 usable (RGUKT `/hub/tnp/index/0` now returns 404; Trident login wall)
 - 51 URLs fetched, 49 pages examined
-- 5 off-campus feed requests: 61 recent items, 61 detail pages, 41 candidates after
-  closed/non-technical filters
-- 64 candidates → 62 normalized → 47 leads → **32 outreach companies**
-- **19 off-campus companies**, including Johnson Controls, Delta Air Lines,
-  Akamai, Apple, GE Vernova, AON, Citigroup, IQVIA, Microsoft, Equifax, Baxter,
-  Birlasoft, Duck Creek, Flex, Ford, Maersk, Deloitte, Honeywell, and Kyndryl
-- 28 review events:
-  - 25 `MISSING_BRANCHES`
-  - 3 `BRANCH_NOT_TARGET`
+- 7 off-campus source requests: 91 recent items, 80 detail pages, 51 candidates
+  after closed/non-technical filters
+- 74 candidates → 72 normalized → 56 leads → **35 outreach companies**
+- **22 off-campus companies**, including Johnson Controls, Delta Air Lines,
+  Akamai, Apple, GE Vernova, Barclays, NTT DATA, AON, Honeywell, Citigroup,
+  IQVIA, Microsoft, Equifax, Baxter, Birlasoft, Capco, Duck Creek, Flex, Ford,
+  Maersk, Deloitte, and Kyndryl
+- 30 review events:
+  - 26 `MISSING_BRANCHES`
+  - 4 `BRANCH_NOT_TARGET`
 
-Off-campus entries use the RSS publication date and any explicit deadline found
-on the detail page. Closed drives and drives past their deadline are skipped;
-no date, CTC, or branch is invented. FreshersNow pages 1–4 are used so recent
-drives do not disappear when page 1 rotates.
+Off-campus entries use the RSS publication date or detail-page publication date
+and any explicit deadline found on the page. Closed drives and drives past their
+deadline are skipped; no date, CTC, or branch is invented. FreshersNow pages 1–4
+and the newest OffCampusJobs4U archive entries are used so recent drives do not
+disappear when page 1 rotates.
 
 ## What this means
 

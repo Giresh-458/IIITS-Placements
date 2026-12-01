@@ -1,8 +1,8 @@
 from datetime import date, datetime, timezone
 
 from src.collectors.offcampus import (
-    FEEDS,
     collect_offcampus_candidates,
+    load_source_config,
     parse_detail,
     parse_feed,
 )
@@ -12,7 +12,9 @@ NOW = datetime(2026, 11, 24, 12, 0, tzinfo=timezone.utc)
 
 def _detail_html(role="Software Engineer", qualification="Bachelor's degree", last_date="31 December 2026"):
     return f"""
-    <html><body>
+    <html><head>
+      <meta property="article:published_time" content="2026-11-24T10:00:00+00:00">
+    </head><body>
     <h1>Acme Off Campus Drive</h1>
     <table>
       <tr><td>Company</td><td>Acme</td></tr>
@@ -155,9 +157,20 @@ def test_collect_offcampus_candidates_uses_feed_and_detail_without_network():
         <category>Off Campus</category>
       </item>
     </channel></rss>"""
+    config = {
+        "recent_days": 14,
+        "sources": [
+            {
+                "name": "Feed",
+                "type": "rss",
+                "enabled": True,
+                "urls": ["https://feed.example/rss"],
+            }
+        ],
+    }
 
     def fetcher(url):
-        if url in {feed_url for _, feed_url in FEEDS}:
+        if url == "https://feed.example/rss":
             return _Response(content=feed)
         return _Response(text=_detail_html())
 
@@ -165,8 +178,54 @@ def test_collect_offcampus_candidates_uses_feed_and_detail_without_network():
         now=NOW,
         recent_days=14,
         fetcher=fetcher,
+        config=config,
     )
 
-    assert len(candidates) == 2  # two configured feeds, deduplicated by source
-    assert telemetry["candidates"] == 2
+    assert len(candidates) == 1
+    assert telemetry["candidates"] == 1
     assert telemetry["errors"] == []
+
+
+def test_collect_offcampus_candidates_parses_html_listing_sources():
+    listing = """
+    <html><body>
+      <a href="https://archive.example/job/acme">Acme Recruitment 2026 - Software Engineer</a>
+    </body></html>
+    """
+    config = {
+        "recent_days": 14,
+        "sources": [
+            {
+                "name": "Archive",
+                "type": "html_listing",
+                "enabled": True,
+                "urls": ["https://archive.example/jobs"],
+                "exclude_url_parts": ["/category/"],
+            }
+        ],
+    }
+
+    def fetcher(url):
+        if url == "https://archive.example/jobs":
+            return _Response(text=listing)
+        return _Response(text=_detail_html())
+
+    candidates, telemetry = collect_offcampus_candidates(
+        now=NOW,
+        recent_days=14,
+        fetcher=fetcher,
+        config=config,
+    )
+
+    assert len(candidates) == 1
+    assert candidates[0].event_url == "https://archive.example/job/acme"
+    assert telemetry["details_fetched"] == 1
+
+
+def test_source_config_is_external_and_valid():
+    config = load_source_config()
+    assert config["sources"]
+    assert {source["type"] for source in config["sources"]} <= {
+        "rss",
+        "html_listing",
+    }

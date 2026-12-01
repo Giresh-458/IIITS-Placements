@@ -10,15 +10,21 @@ CTC, or deadlines stay empty. Closed and older drives are skipped.
 
 from __future__ import annotations
 
+import json
+import os
 import re
 import xml.etree.ElementTree as ET
 from datetime import date, datetime, time, timedelta, timezone
 from email.utils import parsedate_to_datetime
+from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Tuple
+from urllib.parse import urljoin, urlparse
 
 import requests
 from bs4 import BeautifulSoup
 from dateutil import parser as date_parser
+from requests.adapters import HTTPAdapter
+from urllib3.util.retry import Retry
 
 from src.config.settings import settings
 from src.models.domain import HiringEventCandidate
@@ -26,24 +32,8 @@ from src.normalization.branch_normalizer import normalize_branch
 from src.normalization.compensation_normalizer import normalize_compensation
 from src.normalization.date_normalizer import parse_date_to_iso
 
-FEEDS = (
-    (
-        "FreshersNow",
-        "https://www.freshersnow.com/category/off-campus/feed/",
-    ),
-    (
-        "FreshersNow",
-        "https://www.freshersnow.com/category/off-campus/feed/?paged=2",
-    ),
-    (
-        "FreshersNow",
-        "https://www.freshersnow.com/category/off-campus/feed/?paged=3",
-    ),
-    (
-        "FreshersNow",
-        "https://www.freshersnow.com/category/off-campus/feed/?paged=4",
-    ),
-    ("OffCampusJobs4U", "https://offcampusjobs4u.com/feed/"),
+_DEFAULT_SOURCES_FILE = (
+    Path(__file__).resolve().parents[2] / "config" / "offcampus_sources.json"
 )
 
 _HEADERS = {
@@ -139,6 +129,111 @@ def _first_field(fields: Dict[str, str], aliases: Tuple[str, ...]) -> Optional[s
     for alias in aliases:
         if fields.get(alias):
             return fields[alias]
+    return None
+
+
+def load_source_config(path: Optional[Path] = None) -> Dict[str, Any]:
+    """Load the source list from JSON so adding a feed is config-only."""
+    configured = os.environ.get("OFFCAMPUS_SOURCES_FILE")
+    source_path = Path(configured) if configured else (path or _DEFAULT_SOURCES_FILE)
+    data = json.loads(source_path.read_text(encoding="utf-8"))
+    sources = data.get("sources")
+    if not isinstance(sources, list) or not sources:
+        raise ValueError("off-campus source config must contain a non-empty sources list")
+    for index, source in enumerate(sources):
+        if not isinstance(source, dict):
+            raise ValueError(f"source {index} must be an object")
+        if source.get("type") not in {"rss", "html_listing"}:
+            raise ValueError(f"source {index} has unsupported type {source.get('type')!r}")
+        urls = source.get("urls")
+        if not isinstance(urls, list) or not urls:
+            raise ValueError(f"source {index} must contain urls")
+        for url in urls:
+            parsed = urlparse(str(url))
+            if parsed.scheme not in {"http", "https"} or not parsed.hostname:
+                raise ValueError(f"source {index} has invalid URL {url!r}")
+    return data
+
+
+def _default_fetcher() -> Callable[[str], requests.Response]:
+    session = requests.Session()
+    retry = Retry(
+        total=2,
+        connect=2,
+        read=2,
+        status=2,
+        backoff_factor=0.6,
+        allowed_methods=frozenset({"GET"}),
+        status_forcelist=(429, 500, 502, 503, 504, 520, 521, 522, 523, 524, 525),
+    )
+    adapter = HTTPAdapter(max_retries=retry)
+    session.mount("https://", adapter)
+    session.mount("http://", adapter)
+    session.headers.update(_HEADERS)
+    return lambda url: session.get(url, timeout=25)
+
+
+def parse_listing_links(
+    html: str,
+    listing_url: str,
+    source_name: str,
+    exclude_url_parts: Optional[List[str]] = None,
+    limit: Optional[int] = None,
+) -> List[Dict[str, Any]]:
+    """Extract candidate detail links from a public HTML archive page."""
+    soup = BeautifulSoup(html, "html.parser")
+    host = urlparse(listing_url).netloc
+    exclude = exclude_url_parts or []
+    items: List[Dict[str, Any]] = []
+    seen: set[str] = set()
+    for anchor in soup.find_all("a", href=True):
+        href = urljoin(listing_url, anchor["href"])
+        parsed = urlparse(href)
+        if parsed.scheme not in {"http", "https"} or parsed.netloc != host:
+            continue
+        if href.rstrip("/") == listing_url.rstrip("/"):
+            continue
+        if any(part.lower() in href.lower() for part in exclude):
+            continue
+        title = _clean(anchor.get_text(" ", strip=True))
+        if len(title) < 20:
+            continue
+        if href in seen:
+            continue
+        seen.add(href)
+        items.append(
+            {
+                "title": title,
+                "url": href,
+                "published_at": None,
+                "categories": [],
+                "source": source_name,
+                "feed_url": listing_url,
+            }
+        )
+        if limit is not None and len(items) >= limit:
+            break
+    return items
+
+
+def _published_from_html(html: str) -> Optional[datetime]:
+    soup = BeautifulSoup(html, "html.parser")
+    for meta in soup.find_all("meta"):
+        key = meta.get("property") or meta.get("name")
+        if key in {"article:published_time", "datePublished"} and meta.get("content"):
+            try:
+                value = date_parser.parse(meta["content"])
+                return value if value.tzinfo else value.replace(tzinfo=timezone.utc)
+            except (TypeError, ValueError, OverflowError):
+                continue
+    for node in soup.find_all("time"):
+        value = node.get("datetime")
+        if value:
+            try:
+                parsed = date_parser.parse(value)
+                return parsed if parsed.tzinfo else parsed.replace(tzinfo=timezone.utc)
+            except (TypeError, ValueError, OverflowError):
+                continue
     return None
 
 
@@ -416,76 +511,96 @@ def collect_offcampus_candidates(
     now: Optional[datetime] = None,
     recent_days: Optional[int] = None,
     fetcher: Optional[Callable[[str], requests.Response]] = None,
+    config: Optional[Dict[str, Any]] = None,
 ) -> Tuple[List[HiringEventCandidate], Dict[str, Any]]:
-    """Fetch the public feeds and return recent, non-closed candidates."""
+    """Fetch configured public sources and return recent, non-closed candidates."""
     now = now or datetime.now(timezone.utc)
+    config = config or load_source_config()
     recent_days = (
         recent_days
         if recent_days is not None
-        else settings.offcampus_recent_days
+        else int(config.get("recent_days") or settings.offcampus_recent_days)
     )
-    fetcher = fetcher or (
-        lambda url: requests.get(url, timeout=25, headers=_HEADERS)
-    )
+    cutoff = now - timedelta(days=recent_days)
+    fetcher = fetcher or _default_fetcher()
+    sources = [source for source in config["sources"] if source.get("enabled", True)]
     telemetry: Dict[str, Any] = {
-        "feeds_attempted": len(FEEDS),
+        "feeds_attempted": sum(len(source["urls"]) for source in sources),
         "feeds_succeeded": 0,
         "items_seen": 0,
         "items_selected": 0,
         "details_fetched": 0,
         "candidates": 0,
         "skipped_closed": 0,
+        "skipped_old": 0,
+        "skipped_undated": 0,
         "errors": [],
     }
-    candidates: List[HiringEventCandidate] = []
-    seen: set[Tuple[str, str, str]] = set()
+    pending: List[Dict[str, Any]] = []
+    seen_urls: set[str] = set()
 
-    for source_name, feed_url in FEEDS:
-        try:
-            response = fetcher(feed_url)
-            response.raise_for_status()
-            items = parse_feed(
-                response.content,
-                source_name,
-                feed_url,
-                now=now,
-                recent_days=recent_days,
-            )
-            telemetry["feeds_succeeded"] += 1
-            telemetry["items_seen"] += len(items)
-        except Exception as exc:  # noqa: BLE001 - feed failure is non-fatal
-            telemetry["errors"].append(f"{source_name}: {exc}")
-            continue
-
-        for item in items:
-            telemetry["items_selected"] += 1
-            key = (
-                _clean(item["title"]).lower(),
-                source_name,
-                item["url"],
-            )
-            if key in seen:
-                continue
-            seen.add(key)
+    for source in sources:
+        source_name = str(source["name"])
+        for source_url in source["urls"]:
             try:
-                detail = fetcher(item["url"])
-                detail.raise_for_status()
-                telemetry["details_fetched"] += 1
-                candidate = parse_detail(
-                    detail.text,
-                    item["url"],
-                    source_name,
-                    feed_url,
-                    item["title"],
-                    item["published_at"],
-                    today=now.date(),
-                )
-                if candidate is None:
-                    telemetry["skipped_closed"] += 1
-                    continue
-                candidates.append(candidate)
-            except Exception as exc:  # noqa: BLE001 - one detail is non-fatal
-                telemetry["errors"].append(f"{item['url']}: {exc}")
+                response = fetcher(source_url)
+                response.raise_for_status()
+                if source["type"] == "rss":
+                    items = parse_feed(
+                        response.content,
+                        source_name,
+                        source_url,
+                        now=now,
+                        recent_days=recent_days,
+                    )
+                else:
+                    items = parse_listing_links(
+                        response.text,
+                        source_url,
+                        source_name,
+                        source.get("exclude_url_parts") or [],
+                        limit=source.get("max_items"),
+                    )
+                telemetry["feeds_succeeded"] += 1
+                telemetry["items_seen"] += len(items)
+                for item in items:
+                    if item["url"] not in seen_urls:
+                        seen_urls.add(item["url"])
+                        pending.append(item)
+            except Exception as exc:  # noqa: BLE001 - one source is non-fatal
+                telemetry["errors"].append(f"{source_name} {source_url}: {exc}")
+
+    candidates: List[HiringEventCandidate] = []
+    for item in pending:
+        telemetry["items_selected"] += 1
+        try:
+            detail = fetcher(item["url"])
+            detail.raise_for_status()
+            telemetry["details_fetched"] += 1
+            published = item.get("published_at") or _published_from_html(detail.text)
+            if published is None:
+                telemetry["skipped_undated"] += 1
+                continue
+            if published.tzinfo is None:
+                published = published.replace(tzinfo=timezone.utc)
+            if published < cutoff or published > now + timedelta(days=1):
+                telemetry["skipped_old"] += 1
+                continue
+            candidate = parse_detail(
+                detail.text,
+                item["url"],
+                item["source"],
+                item["feed_url"],
+                item["title"],
+                published,
+                today=now.date(),
+            )
+            if candidate is None:
+                telemetry["skipped_closed"] += 1
+                continue
+            candidates.append(candidate)
+        except Exception as exc:  # noqa: BLE001 - one detail is non-fatal
+            telemetry["errors"].append(f"{item['url']}: {exc}")
 
     telemetry["candidates"] = len(candidates)
     return candidates, telemetry

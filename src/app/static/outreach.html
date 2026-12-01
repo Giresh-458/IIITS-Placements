@@ -1119,8 +1119,10 @@
         applyView();
       }
 
-      async function load() {
-        showLoading();
+      async function load(silent = false) {
+        if (!silent) {
+          showLoading();
+        }
         const controller = new AbortController();
         const timer = window.setTimeout(() => controller.abort(), 10000);
         try {
@@ -1136,13 +1138,15 @@
           showCompanies(data);
         } catch (error) {
           console.error("Could not load outreach companies", error);
-          showError();
+          if (!silent) {
+            showError();
+          }
         } finally {
           window.clearTimeout(timer);
         }
       }
 
-      retry.addEventListener("click", load);
+      retry.addEventListener("click", () => load(false));
       search.addEventListener("input", applyView);
       sort.addEventListener("change", applyView);
       clearFilters.addEventListener("click", () => {
@@ -1158,6 +1162,11 @@
         });
       });
       load();
+      window.setInterval(() => {
+        if (!document.hidden) {
+          load(true);
+        }
+      }, 60000);
     })();
   </script>
 </body>

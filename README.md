@@ -80,8 +80,9 @@ Key settings configured via `.env` (referenced in `.env.example`):
 | `POSTGRES_USER` | PostgreSQL database user | `user` |
 | `POSTGRES_PASSWORD` | PostgreSQL user password | `password` |
 | `POSTGRES_DB` | PostgreSQL database name | `placement_db` |
-| `SCHEDULER_INTERVAL_SECONDS` | Ingestion scheduler polling interval | `5` |
-| `ENABLE_SCHEDULED_CRAWLS` | Feature flag for autonomous scheduled crawls | `false` |
+| `SCHEDULER_INTERVAL_SECONDS` | Pipeline refresh interval (default 6 hours) | `21600` |
+| `ENABLE_SCHEDULED_CRAWLS` | Run the pipeline on a schedule | `true` |
+| `OFFCAMPUS_SOURCES_FILE` | Optional path to the off-campus source config | `config/offcampus_sources.json` |
 | `RECENT_EVENT_DAYS_WINDOW` | Freshness window for event qualification (days) | `15` |
 | `OFFCAMPUS_RECENT_DAYS` | Recent off-campus RSS window (days) | `14` |
 | `MAX_RUNTIME_SECONDS` | Maximum crawl execution budget | `3600` |
@@ -145,11 +146,14 @@ Batch 8 also writes the goal-aligned company list:
 - `artifacts/outreach_review.json` — events that do not qualify, with reasons such
   as missing branches or a non-target branch.
 
-Off-campus discovery uses the dated public RSS feeds from **FreshersNow** (off-campus
-category, pages 1–4) and **OffCampusJobs4U**. Closed drives, drives past their deadline,
-walk-ins, and internships are skipped. LinkedIn posts are not scraped: they usually
-expose only relative ages and many omit the drive date. Set `OFFCAMPUS_RECENT_DAYS`
-to control the recency window.
+Off-campus discovery uses the dated public RSS/archive sources in
+`config/offcampus_sources.json`, currently **FreshersNow** (off-campus category,
+pages 1–4) and **OffCampusJobs4U** (RSS + 2026/2027 archive pages). Closed drives,
+drives past their deadline, walk-ins, and internships are skipped. Add or disable
+a source by editing that JSON file; no code change is required. LinkedIn posts are
+not scraped: they usually expose only relative ages and many omit the drive date.
+Set `OFFCAMPUS_RECENT_DAYS` to control the recency window. The pipeline refreshes
+every 6 hours by default, and the card page polls the API every 60 seconds.
 
 Missing values are never assumed. API endpoints are `GET /outreach/companies`,
 `GET /outreach/review`, and `GET /outreach/companies/export`; the dashboard has an
@@ -220,8 +224,8 @@ python -m pytest tests/live_integration -m "live_integration"
 - **Execution paths are still separate**: the standalone scripts and the orchestrated path both work, but they have not been accepted as equivalent. The orchestrated path is now runnable via `scripts/run_pipeline.py run` and reports stage-level acceptance; the standalone scripts remain for stage-level debugging.
 - **Live infrastructure dependency**: live integration tests require configured services; their actual results must be collected from the environment in which they run.
 - **Pipeline acceptance is stage-based**: use the `PIPELINE_ACCEPTANCE` verdict from an actual `run` execution. Unit tests alone do not constitute an end-to-end GO decision.
-- **Outreach coverage is still thin**: 32 companies qualify, including 19 recent
-  off-campus drives. 28 events remain in review because 25 have no branch data
-  and 3 are non-target branches. RGUKT's old T&P URL currently returns 404, so
+- **Outreach coverage is still thin**: 35 companies qualify, including 22 recent
+  off-campus drives. 30 events remain in review because 26 have no branch data
+  and 4 are non-target branches. RGUKT's old T&P URL currently returns 404, so
   package-rich campus entries are temporarily unavailable; the source is not
   silently replaced with stale data.

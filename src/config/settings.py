@@ -24,8 +24,8 @@ class Settings(BaseSettings):
     crawl_budget: CrawlBudgetConfig = CrawlBudgetConfig()
     eligibility: EligibilityConfig = EligibilityConfig()
     
-    enable_scheduled_crawls: bool = False
-    scheduler_interval_seconds: int = 5
+    enable_scheduled_crawls: bool = True
+    scheduler_interval_seconds: int = 21600
     home_institution: str = "IIIT Sri City"
 
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore", env_nested_delimiter="__")
