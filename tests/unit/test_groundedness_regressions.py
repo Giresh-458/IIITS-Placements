@@ -254,3 +254,44 @@ def test_all_branches_phrase_is_still_recognized_without_a_colon():
 
     assert "ALL_BRANCHES" in result["branch_candidates"]
     assert "MBA" in result["branch_candidates"]
+
+
+def test_rgukt_notice_board_parses_inline_recruitment_notice():
+    from src.extraction.event_extractor import extract_candidates_from_pages
+
+    html = """
+    <html><body>
+      <div class="notice-item" id="notice-flowserve">
+        <h2>30 Nov 2026, 10:36 AM NEW T&P/99: Campus Recruitment Notification – Flowserve | AY 2026–27</h2>
+        <div class="notice-body">
+          <h3>Campus Recruitment Notification – Flowserve</h3>
+          <p>Company: Flowserve Website: https://www.flowserve.com / Position: Field Service Representative</p>
+          <p>Job Location: Baroda, Gujarat Eligible Branches: ECE, Mechanical Engineering and Electrical Engineering</p>
+          <p>Approximate CTC: ₹4.5 LPA Stipend: ₹30,000 per month</p>
+        </div>
+      </div>
+      <div class="notice-item" id="notice-thermax">
+        <h2>01 Dec 2026 T&P/100: Thermax – Innomax 2026 - National Innovation Challenge</h2>
+        <div class="notice-body">Innovation challenge for students.</div>
+      </div>
+    </body></html>
+    """
+    pages = [
+        {
+            "url": "https://hub.rgukt.ac.in/hub/notice/index",
+            "html": html,
+            "text": "",
+            "institution": "RGUKT Basar",
+            "seed_url": "https://hub.rgukt.ac.in/hub/notice/index",
+        }
+    ]
+
+    candidates = extract_candidates_from_pages(pages)
+
+    assert len(candidates) == 1
+    candidate = candidates[0]
+    assert candidate.company_name == "Flowserve"
+    assert candidate.role == "Field Service Representative"
+    assert {"ECE", "MECH", "EEE"} <= set(candidate.eligible_branches)
+    assert candidate.ctc_raw == "₹4.5 LPA"
+    assert candidate.event_date_raw == "30 Nov 2026"

@@ -10,7 +10,7 @@ _BRANCH_PATTERNS = (
     (r"\bece\b|electronics\s*(?:and|&)?\s*communication\s+engineering", "ECE"),
     (r"\betc\b|e\s*&\s*tc|electronics\s*(?:and|&)?\s*telecommunication", "ETC"),
     (r"\beie\b|\be\s*&\s*i\b|electronics\s*(?:and|&)?\s*instrumentation", "EIE"),
-    (r"\beee\b|electrical\s*(?:and|&)?\s*electronics\s+engineering", "EEE"),
+    (r"\beee\b|electrical\s*(?:and|&)?\s*electronics\s+engineering|\belectrical\s+engineering\b", "EEE"),
     (r"\belectronics\b", "ELECTRONICS"),
     (r"data\s+science", "DATA_SCIENCE"),
     (r"instrumentation", "INSTRUMENTATION"),

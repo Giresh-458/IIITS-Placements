@@ -825,6 +825,185 @@ def extract_event_candidate(html: str, text: str, url: str, metadata: dict = Non
     )
 
 
+def _extract_rgukt_notice_candidates(html: str, url: str, metadata: dict) -> list:
+    """Parse RGUKT's mixed notice board for its inline T&P recruitment notices."""
+    from datetime import datetime
+
+    from bs4 import BeautifulSoup
+
+    from src.models.domain import HiringEventCandidate
+    from src.normalization.branch_normalizer import normalize_branch
+    from src.normalization.compensation_normalizer import normalize_compensation
+    from src.normalization.date_normalizer import parse_date_to_iso
+
+    if "hub.rgukt.ac.in" not in url or "/hub/notice/index" not in url:
+        return []
+
+    soup = BeautifulSoup(html, "html.parser")
+    candidates = []
+    for index, item in enumerate(soup.select("div.notice-item")):
+        heading = item.find(["h1", "h2"])
+        title = " ".join(heading.get_text(" ", strip=True).split()) if heading else ""
+        body = item.select_one(".notice-body") or item
+        text = " ".join(body.get_text(" ", strip=True).split())
+        haystack = f"{title} {text}"
+        if not re.search(
+            r"campus recruitment|recruitment notification|recruitment drive|"
+            r"recruitment opportunity|placement",
+            haystack,
+            re.IGNORECASE,
+        ):
+            continue
+        if re.search(
+            r"innovation challenge|hackathon|quiz|competition", haystack, re.IGNORECASE
+        ):
+            continue
+
+        company_match = re.search(
+            r"\bCompany\s*:\s*(.+?)"
+            r"(?=\s+(?:Website|Position|Job Role|Job Location|Eligible|"
+            r"CTC|Stipend|Bond|Number|Training|Minimum|Qualifications?|"
+            r"Selection|Responsibilities|Last Date|Registration|$))",
+            text,
+            re.IGNORECASE,
+        )
+        company = company_match.group(1).strip(" ,.;|-") if company_match else ""
+        if not company:
+            clean_title = re.sub(
+                r"^\s*\d{1,2}\s+\w{3,9}\s+20\d{2}[,\s]*\d{0,2}:?\d{0,2}\s*(?:AM|PM)?\s*NEW\s*",
+                "",
+                title,
+                flags=re.IGNORECASE,
+            )
+            clean_title = re.sub(r"^\s*T&P\s*[-/]?\s*\d+\s*:\s*", "", clean_title, flags=re.IGNORECASE)
+            by_match = re.search(r"\bby\s+(.+?)(?:\s*[-–—]|$)", clean_title, re.IGNORECASE)
+            at_match = re.search(r"\bat\s+(.+?)(?:\s*[-–—]|$)", clean_title, re.IGNORECASE)
+            dash_match = re.search(
+                r"(?:Drive|Notification|Opportunity)\s*[–—]\s*(.+?)(?:\s*\||$)",
+                clean_title,
+                re.IGNORECASE,
+            )
+            if by_match:
+                company = by_match.group(1)
+            elif at_match:
+                company = at_match.group(1)
+            elif dash_match:
+                company = dash_match.group(1)
+            company = re.sub(
+                r"\s*[-–—]?\s*(?:Registrations?|Registration|Reg\.).*$",
+                "",
+                company or "",
+                flags=re.IGNORECASE,
+            ).strip(" ,.;|-")
+        if not company:
+            continue
+
+        role_match = re.search(
+            r"\b(?:Job Role|Position|Designation)\s*:\s*(.+?)"
+            r"(?=\s+(?:Job Location|Eligible|CTC|Stipend|Bond|Number|"
+            r"Training|Minimum|Qualifications?|Selection|Responsibilities|"
+            r"Last Date|Registration|$))",
+            text,
+            re.IGNORECASE,
+        )
+        role = role_match.group(1).strip(" ,.;|-") if role_match else ""
+        branches_match = re.search(
+            r"\bEligible Branches?\s*[:\-]?\s*(.+?)"
+            r"(?=\s+(?:Minimum|CGPA|CTC|Stipend|Bond|Number|Training|"
+            r"Qualifications?|Selection|Responsibilities|Last Date|$))",
+            text,
+            re.IGNORECASE,
+        )
+        branches_raw = branches_match.group(1).strip(" ,.;|-") if branches_match else ""
+        ctc_match = re.search(
+            r"(?:Approximate\s+|Expected\s+)?CTC\s*[:\-]?\s*(₹?\s*[\d.]+\s*(?:[-–—]\s*[\d.]+)?\s*LPA)",
+            text,
+            re.IGNORECASE,
+        )
+        ctc_raw = ctc_match.group(1).strip() if ctc_match else ""
+        ctc_amount = None
+        if ctc_raw:
+            amount, _, unit, _, _ = normalize_compensation(ctc_raw, text)
+            if unit == "LPA" and amount is not None:
+                ctc_amount = float(amount)
+
+        branches = []
+        for chunk in re.split(r"[,;/]|\band\b|&", branches_raw or ""):
+            for code in normalize_branch([chunk]):
+                if code not in branches:
+                    branches.append(code)
+
+        date_match = re.search(r"(\d{1,2}\s+[A-Za-z]{3,9}\s+20\d{2})", title)
+        event_date_raw = date_match.group(1) if date_match else ""
+        event_date_iso = parse_date_to_iso(event_date_raw, title) if event_date_raw else None
+        deadline_match = re.search(
+            r"(?:Last Date(?: to Apply| to Register)?|Registration Deadline)\s*[:\-]?\s*"
+            r"(\d{1,2}\s+[A-Za-z]{3,9}\s+20\d{2}|\d{1,2}[-/.]\d{1,2}[-/.]\d{2,4})",
+            text,
+            re.IGNORECASE,
+        )
+        deadline_raw = deadline_match.group(1) if deadline_match else ""
+        deadline_iso = parse_date_to_iso(deadline_raw, text) if deadline_raw else None
+
+        event_url = f"{url}#{item.get('id') or f'notice-{index}'}"
+        candidates.append(
+            HiringEventCandidate(
+                institution=metadata.get("institution") or "RGUKT Basar",
+                company_name=company,
+                event_title=title,
+                event_url=event_url,
+                source_seed_url=metadata.get("seed_url") or url,
+                role=role or None,
+                eligible_branches=branches,
+                ctc=ctc_amount,
+                ctc_raw=ctc_raw or None,
+                event_date=(
+                    datetime.strptime(event_date_iso, "%Y-%m-%d")
+                    if event_date_iso
+                    else None
+                ),
+                event_date_raw=event_date_raw or None,
+                registration_deadline=(
+                    datetime.strptime(deadline_iso, "%Y-%m-%d")
+                    if deadline_iso
+                    else None
+                ),
+                registration_deadline_raw=deadline_raw or None,
+                campus_mode="ON_CAMPUS",
+                event_status="ACTIVE_OPPORTUNITY",
+                raw_text_excerpt=text[:1200],
+                evidence={
+                    "company": {
+                        "text": f"Company: {company}",
+                        "method": "rgukt_notice_body",
+                        "confidence": "HIGH",
+                    },
+                    "role": {
+                        "text": role,
+                        "method": "rgukt_notice_body",
+                        "confidence": "HIGH" if role else "UNKNOWN",
+                    },
+                    "branch": {
+                        "text": branches_raw or "No branch list stated",
+                        "method": "rgukt_notice_body",
+                        "confidence": "HIGH" if branches else "UNKNOWN",
+                    },
+                    "ctc": {
+                        "text": ctc_raw,
+                        "method": "rgukt_notice_body",
+                        "confidence": "HIGH" if ctc_amount is not None else "UNKNOWN",
+                    },
+                    "event_date": {
+                        "text": event_date_raw,
+                        "method": "rgukt_notice_heading",
+                        "confidence": "HIGH" if event_date_iso else "UNKNOWN",
+                    },
+                },
+            )
+        )
+    return candidates
+
+
 def extract_candidates_from_pages(pages):
     """Extract hiring-event candidates from raw page captures produced by Crawling."""
     from datetime import datetime, timedelta
@@ -853,6 +1032,11 @@ def extract_candidates_from_pages(pages):
             )
 
         metadata = {"institution": institution, "seed_url": seed_url}
+
+        notice_candidates = _extract_rgukt_notice_candidates(html, url, metadata)
+        if notice_candidates:
+            candidates.extend(notice_candidates)
+            continue
 
         # Inline feed pages (for example, Bootstrap accordions) carry several
         # notices in one document. Parse each notice block separately before
