@@ -364,7 +364,9 @@ class CrawlerEngine:
             limits = source.get('crawl_limits', {})
             max_pages = limits.get('max_pages', self.global_max_pages)
             max_depth = limits.get('max_depth', self.global_max_depth)
-            scheduled_urls = self._scheduled_urls_by_source.setdefault(institution, set())
+            scheduled_urls = self._scheduled_urls_by_source.setdefault(
+                f"{institution}|{seed_url}", set()
+            )
             if seed_url in scheduled_urls:
                 continue
             if len(scheduled_urls) >= max_pages:
