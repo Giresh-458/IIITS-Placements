@@ -177,7 +177,11 @@
       display: flex;
       flex-wrap: wrap;
       gap: 8px;
-      margin: 0 0 20px;
+      margin: 0 0 8px;
+    }
+
+    #role-filters {
+      margin-bottom: 20px;
     }
 
     .toolbar {
@@ -580,6 +584,21 @@
         </button>
       </div>
 
+      <div class="filters" id="role-filters" role="group" aria-label="Filter by role">
+        <button class="filter" type="button" data-role-filter="all" aria-pressed="true">
+          All roles <span id="count-roles-all">0</span>
+        </button>
+        <button class="filter" type="button" data-role-filter="sde" aria-pressed="false">
+          SDE <span id="count-sde">0</span>
+        </button>
+        <button class="filter" type="button" data-role-filter="ai" aria-pressed="false">
+          AI/ML <span id="count-ai">0</span>
+        </button>
+        <button class="filter" type="button" data-role-filter="ece" aria-pressed="false">
+          ECE <span id="count-ece">0</span>
+        </button>
+      </div>
+
       <div id="loading" class="state" role="status" aria-live="polite">
         Loading companies.
       </div>
@@ -630,13 +649,21 @@
       const countAll = document.getElementById("count-all");
       const countOffcampus = document.getElementById("count-offcampus");
       const countPackage = document.getElementById("count-package");
+      const countRolesAll = document.getElementById("count-roles-all");
+      const countSde = document.getElementById("count-sde");
+      const countAi = document.getElementById("count-ai");
+      const countEce = document.getElementById("count-ece");
       const search = document.getElementById("search");
       const sort = document.getElementById("sort");
       const noResults = document.getElementById("no-results");
       const clearFilters = document.getElementById("clear-filters");
       const filterButtons = Array.from(document.querySelectorAll("[data-filter]"));
+      const roleButtons = Array.from(
+        document.querySelectorAll("[data-role-filter]")
+      );
       let allCompanies = [];
       let activeFilter = "all";
+      let activeRole = "all";
 
       const branchLabels = {
         CSE: "CSE",
@@ -903,9 +930,27 @@
         const roles = (Array.isArray(company.drives) ? company.drives : [])
           .map((drive) => drive.role)
           .filter(Boolean);
+        const roleText = roles.join(" ").toUpperCase();
+        const branchCodes = branches.map((branch) => branchCode(branch));
+        const sdeRole =
+          /SOFTWARE_ENGINEERING|CLOUD_DEVOPS|SOFTWARE|DEVELOPER|SDE|PROGRAMMER|FULL.?STACK|BACKEND|FRONTEND/.test(
+            roleText
+          );
+        const aiRole =
+          /AI_ML|DATA_SCIENCE|MACHINE|ARTIFICIAL|DATA_ANALYST|ANALYTICS|DEEP LEARNING/.test(
+            roleText
+          );
+        const eceRole =
+          branchCodes.some((code) => eceBranches.has(code)) ||
+          /EMBEDDED|HARDWARE|ELECTRONICS|VLSI|SIGNAL|FIRMWARE|SCADA|INSTRUMENTATION|NETWORK/.test(
+            roleText
+          );
 
         card.dataset.package = hasPackage(company) ? "true" : "false";
         card.dataset.offcampus = offcampus ? "true" : "false";
+        card.dataset.sde = sdeRole ? "true" : "false";
+        card.dataset.ai = aiRole ? "true" : "false";
+        card.dataset.ece = eceRole ? "true" : "false";
         card.dataset.date = recent.event_date || "";
         card.dataset.ctc = String(ctcNumbers.length ? Math.max(...ctcNumbers) : 0);
         card.dataset.name = text(company.company).toLowerCase();
@@ -1046,6 +1091,15 @@
           if (activeFilter === "offcampus" && card.dataset.offcampus !== "true") {
             show = false;
           }
+          if (activeRole === "sde" && card.dataset.sde !== "true") {
+            show = false;
+          }
+          if (activeRole === "ai" && card.dataset.ai !== "true") {
+            show = false;
+          }
+          if (activeRole === "ece" && card.dataset.ece !== "true") {
+            show = false;
+          }
           if (query && !(card.dataset.search || "").includes(query)) {
             show = false;
           }
@@ -1061,32 +1115,54 @@
             String(button.dataset.filter === activeFilter)
           );
         });
+        roleButtons.forEach((button) => {
+          button.setAttribute(
+            "aria-pressed",
+            String(button.dataset.roleFilter === activeRole)
+          );
+        });
 
         const total = allCompanies.length;
+        const cardsNow = Array.from(grid.children);
         countAll.textContent = String(total);
+        countRolesAll.textContent = String(total);
         countOffcampus.textContent = String(
-          Array.from(grid.children).filter(
-            (card) => card.dataset.offcampus === "true"
-          ).length
+          cardsNow.filter((card) => card.dataset.offcampus === "true").length
         );
         countPackage.textContent = String(
-          Array.from(grid.children).filter(
-            (card) => card.dataset.package === "true"
-          ).length
+          cardsNow.filter((card) => card.dataset.package === "true").length
+        );
+        countSde.textContent = String(
+          cardsNow.filter((card) => card.dataset.sde === "true").length
+        );
+        countAi.textContent = String(
+          cardsNow.filter((card) => card.dataset.ai === "true").length
+        );
+        countEce.textContent = String(
+          cardsNow.filter((card) => card.dataset.ece === "true").length
         );
 
         if (query) {
           count.textContent = visible + " of " + total + " companies";
-        } else if (activeFilter === "package") {
-          count.textContent =
-            visible +
-            (visible === 1 ? " company with package" : " companies with package");
-        } else if (activeFilter === "offcampus") {
-          count.textContent =
-            visible + (visible === 1 ? " off-campus company" : " off-campus companies");
         } else {
-          count.textContent =
-            visible + (visible === 1 ? " company" : " companies");
+          const labels = [];
+          if (activeFilter === "offcampus") {
+            labels.push("off-campus");
+          }
+          if (activeRole === "sde") {
+            labels.push("SDE");
+          } else if (activeRole === "ai") {
+            labels.push("AI/ML");
+          } else if (activeRole === "ece") {
+            labels.push("ECE");
+          }
+          let label =
+            (labels.length ? labels.join(" ") + " " : "") +
+            (visible === 1 ? "company" : "companies");
+          if (activeFilter === "package") {
+            label += " with package";
+          }
+          count.textContent = visible + " " + label;
         }
 
         const hasResults = visible > 0;
@@ -1105,8 +1181,12 @@
           emptyState.hidden = false;
           grid.hidden = true;
           countAll.textContent = "0";
+          countRolesAll.textContent = "0";
           countOffcampus.textContent = "0";
           countPackage.textContent = "0";
+          countSde.textContent = "0";
+          countAi.textContent = "0";
+          countEce.textContent = "0";
           count.textContent = "0 companies";
           return;
         }
@@ -1153,6 +1233,7 @@
       sort.addEventListener("change", applyView);
       clearFilters.addEventListener("click", () => {
         activeFilter = "all";
+        activeRole = "all";
         search.value = "";
         sort.value = "newest";
         applyView();
@@ -1160,6 +1241,12 @@
       filterButtons.forEach((button) => {
         button.addEventListener("click", () => {
           activeFilter = button.dataset.filter;
+          applyView();
+        });
+      });
+      roleButtons.forEach((button) => {
+        button.addEventListener("click", () => {
+          activeRole = button.dataset.roleFilter;
           applyView();
         });
       });

@@ -111,7 +111,7 @@ API endpoints documentation will be available at `http://localhost:8000/docs`.
 
 The minimal company-card UI is served at `http://localhost:8000/ui` (and `/`). It reads
 `/outreach/companies`, includes a light/dark theme toggle, and has All / With package
-filters.
+plus SDE / AI/ML / ECE filters.
 
 ### Public card site and automatic refresh
 
@@ -237,8 +237,7 @@ python -m pytest tests/live_integration -m "live_integration"
 - **Execution paths are still separate**: the standalone scripts and the orchestrated path both work, but they have not been accepted as equivalent. The orchestrated path is now runnable via `scripts/run_pipeline.py run` and reports stage-level acceptance; the standalone scripts remain for stage-level debugging.
 - **Live infrastructure dependency**: live integration tests require configured services; their actual results must be collected from the environment in which they run.
 - **Pipeline acceptance is stage-based**: use the `PIPELINE_ACCEPTANCE` verdict from an actual `run` execution. Unit tests alone do not constitute an end-to-end GO decision.
-- **Outreach coverage is still thin**: 35 companies qualify, including 22 recent
-  off-campus drives. 30 events remain in review because 26 have no branch data
-  and 4 are non-target branches. RGUKT's old T&P URL currently returns 404, so
-  package-rich campus entries are temporarily unavailable; the source is not
-  silently replaced with stale data.
+- **Outreach coverage is still thin**: 36 companies qualify, including 22 recent
+  off-campus drives, but only 2 publish a package. RGUKT's public notice board now
+  supplies Flowserve; package data remains sparse because most off-campus pages
+  omit or withhold CTC. The source is not silently replaced with stale data.
