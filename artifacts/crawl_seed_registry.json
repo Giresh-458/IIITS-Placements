@@ -67,6 +67,30 @@
     ]
   },
   {
+    "institution": "RGUKT Basar",
+    "seed_url": "https://hub.rgukt.ac.in/hub/notice/index?page=3",
+    "source_category": "P0_DIRECT_EVENT_FEED",
+    "seed_type": "ROOT",
+    "event_capability": true,
+    "recent_event_capable": true,
+    "recent_event_count": 1,
+    "most_recent_event_date": "2026-11-19",
+    "company_capable": true,
+    "role_capable": true,
+    "branch_capable": true,
+    "batch_capable": false,
+    "ctc_capable": true,
+    "contact_capable": false,
+    "access_status": "PUBLIC_STATIC_HTML",
+    "authentication_status": false,
+    "crawl_limits": {
+      "max_depth": 0,
+      "max_pages": 1,
+      "pagination_supported": false
+    },
+    "evidence": "Verified 2026-12-01: notice page 3 contains T&P-096 MINTO.AI, T&P-95 Butterfly Edufields, T&P-94 Testronix, and T&P-93 Mana Pharma, with inline CTC data."
+  },
+  {
     "institution": "Trident Academy of Technology",
     "seed_url": "https://trident.ac.in/placementnotice/",
     "source_category": "P0_DIRECT_EVENT_FEED",

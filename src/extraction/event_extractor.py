@@ -879,7 +879,7 @@ def _extract_rgukt_notice_candidates(html: str, url: str, metadata: dict) -> lis
             by_match = re.search(r"\bby\s+(.+?)(?:\s*[-–—]|$)", clean_title, re.IGNORECASE)
             at_match = re.search(r"\bat\s+(.+?)(?:\s*[-–—]|$)", clean_title, re.IGNORECASE)
             dash_match = re.search(
-                r"(?:Drive|Notification|Opportunity)\s*[–—]\s*(.+?)(?:\s*\||$)",
+                r"(?:Drive|Notification|Opportunity|Recruitment)\s*[–—]\s*(.+?)(?:\s*\||$)",
                 clean_title,
                 re.IGNORECASE,
             )
@@ -908,7 +908,7 @@ def _extract_rgukt_notice_candidates(html: str, url: str, metadata: dict) -> lis
         )
         role = role_match.group(1).strip(" ,.;|-") if role_match else ""
         branches_match = re.search(
-            r"\bEligible Branches?\s*[:\-]?\s*(.+?)"
+            r"\b(?:Eligible\s+Branches?|Branches?)\s*[:\-]?\s*(.+?)"
             r"(?=\s+(?:Minimum|CGPA|CTC|Stipend|Bond|Number|Training|"
             r"Qualifications?|Selection|Responsibilities|Last Date|$))",
             text,
@@ -916,7 +916,8 @@ def _extract_rgukt_notice_candidates(html: str, url: str, metadata: dict) -> lis
         )
         branches_raw = branches_match.group(1).strip(" ,.;|-") if branches_match else ""
         ctc_match = re.search(
-            r"(?:Approximate\s+|Expected\s+)?CTC\s*[:\-]?\s*(₹?\s*[\d.]+\s*(?:[-–—]\s*[\d.]+)?\s*LPA)",
+            r"(?:CTC|package)[^₹\d]{0,80}"
+            r"(₹?\s*[\d.]+\s*(?:[-–—]\s*[\d.]+)?\s*LPA)",
             text,
             re.IGNORECASE,
         )
